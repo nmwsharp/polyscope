@@ -739,31 +739,7 @@ void buildPolyscopeGui() {
     view::flyToHomeView();
   }
   ImGui::SameLine();
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(1.0f, 0.0f));
-  if (ImGui::Button("Screenshot")) {
-    ScreenshotOptions options;
-    options.transparentBackground = options::screenshotTransparency;
-    options.includeUI = options::screenshotWithImGuiUI;
-    screenshot(options);
-  }
-  ImGui::SameLine();
-  if (ImGui::ArrowButton("##Option", ImGuiDir_Down)) {
-    ImGui::OpenPopup("ScreenshotOptionsPopup");
-  }
-  ImGui::PopStyleVar();
-  if (ImGui::BeginPopup("ScreenshotOptionsPopup")) {
-
-    ImGui::Checkbox("with transparency", &options::screenshotTransparency);
-    // ImGui::Checkbox("with UI", &options::screenshotWithImGuiUI); // temporarily disabled while broken
-
-    if (ImGui::BeginMenu("file format")) {
-      if (ImGui::MenuItem(".png", NULL, options::screenshotExtension == ".png")) options::screenshotExtension = ".png";
-      if (ImGui::MenuItem(".jpg", NULL, options::screenshotExtension == ".jpg")) options::screenshotExtension = ".jpg";
-      ImGui::EndMenu();
-    }
-
-    ImGui::EndPopup();
-  }
+  buildScreenshotGui();
 
 
   ImGui::SameLine();
@@ -1104,6 +1080,9 @@ void draw(bool withUI, bool withContextCallback) {
         }
       }
     }
+
+    // GUI overlays and effects
+    drawScreenshotFlash();
 
     render::engine->bindDisplay();
     render::engine->ImGuiRender();

@@ -31,6 +31,10 @@ void resetScreenshotIndex();
 // the dimensions are view::bufferWidth and view::bufferHeight , with entries RGBA at 1 byte each.
 std::vector<unsigned char> screenshotToBuffer(bool transparentBG);
 
+// UI, used internally by Polyscope
+void buildScreenshotGui();  // the screenshot button and its options menu
+void drawScreenshotFlash(); // feedback after pressing the button, called each frame while drawing the UI
+
 namespace state {
 
 // The current screenshot index for automatically numbered screenshots
