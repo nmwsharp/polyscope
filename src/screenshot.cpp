@@ -11,6 +11,7 @@
 #include "implot.h"
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 
 namespace polyscope {
@@ -24,6 +25,10 @@ size_t screenshotInd = 0;
 
 // Helper functions
 namespace {
+
+// A brief flash over the window, as feedback that the screenshot button saved an image
+// TODO show some popup text with the name of the saved file, via some messages interface or something
+std::chrono::steady_clock::time_point screenshotFlashStart; // the default value is far in the past
 
 bool hasExtension(std::string str, std::string ext) {
 
@@ -150,7 +155,9 @@ void saveImage(std::string name, unsigned char* buffer, int w, int h, int channe
 
   // our buffers are from openGL, so they are flipped
   stbi_flip_vertically_on_write(1);
-  stbi_write_png_compression_level = 0;
+  // lower levels would likely be better (much faster, slightly larger files), but stb clamps anything below 5 to 5
+  stbi_write_png_compression_level = 5;
+  stbi_write_force_png_filter = 0; // no row filtering, faster and smaller for typical renders
 
   // Auto-detect filename
   if (hasExtension(name, ".png")) {
@@ -224,6 +231,51 @@ std::vector<unsigned char> screenshotToBuffer(bool transparentBG) {
   ScreenshotOptions options;
   options.transparentBackground = transparentBG;
   return screenshotToBuffer(options);
+}
+
+// === UI
+
+void buildScreenshotGui() {
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(1.0f, 0.0f));
+  ImGui::Button("Screenshot");
+  if (ImGui::IsItemActivated()) { // act on mouse down, so the button doesn't light up before the flash
+    ScreenshotOptions options;
+    options.transparentBackground = options::screenshotTransparency;
+    options.includeUI = options::screenshotWithImGuiUI;
+    screenshot(options);
+    screenshotFlashStart = std::chrono::steady_clock::now();
+  }
+  ImGui::SameLine();
+  if (ImGui::ArrowButton("##Option", ImGuiDir_Down)) {
+    ImGui::OpenPopup("ScreenshotOptionsPopup");
+  }
+  ImGui::PopStyleVar();
+  if (ImGui::BeginPopup("ScreenshotOptionsPopup")) {
+
+    ImGui::Checkbox("with transparency", &options::screenshotTransparency);
+    // ImGui::Checkbox("with UI", &options::screenshotWithImGuiUI); // temporarily disabled while broken
+
+    if (ImGui::BeginMenu("file format")) {
+      if (ImGui::MenuItem(".png", NULL, options::screenshotExtension == ".png")) options::screenshotExtension = ".png";
+      if (ImGui::MenuItem(".jpg", NULL, options::screenshotExtension == ".jpg")) options::screenshotExtension = ".jpg";
+      ImGui::EndMenu();
+    }
+
+    ImGui::EndPopup();
+  }
+}
+
+void drawScreenshotFlash() {
+  const float duration = 0.25; // seconds
+  const float maxAlpha = 0.45;
+
+  float elapsed = std::chrono::duration<float>(std::chrono::steady_clock::now() - screenshotFlashStart).count();
+  if (elapsed >= duration) return;
+
+  float alpha = maxAlpha * (1.f - elapsed / duration); // fade out
+
+  ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0.f, 0.f), ImGui::GetIO().DisplaySize,
+                                                ImGui::GetColorU32(ImVec4(1.f, 1.f, 1.f, alpha)));
 }
 
 } // namespace polyscope
