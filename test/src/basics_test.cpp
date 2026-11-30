@@ -13,6 +13,8 @@
 #include "gtest/gtest.h"
 
 #include <array>
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <list>
 #include <string>
@@ -149,6 +151,17 @@ TEST_F(PolyscopeTest, Screenshot) {
   opts.includeUI = true;
   opts.transparentBackground = false;
   polyscope::screenshot(opts);
+
+  // the UI cannot be captured while it is being drawn, only after the frame finishes
+  std::remove("test_screenshot_later.png");
+  polyscope::state::userCallback = [&]() {
+    EXPECT_THROW(polyscope::screenshot(opts), std::runtime_error);
+    EXPECT_THROW(polyscope::screenshotToBuffer(opts), std::runtime_error);
+    polyscope::screenshotAfterFrameFinishes("test_screenshot_later.png", opts);
+  };
+  polyscope::show(3);
+  polyscope::state::userCallback = nullptr;
+  EXPECT_TRUE(std::ifstream("test_screenshot_later.png").good());
 }
 
 TEST_F(PolyscopeTest, ScreenshotBuffer) {
