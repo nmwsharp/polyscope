@@ -244,7 +244,6 @@ void init(std::string backend) {
   // Create an initial context based context. Note that calling show() never actually uses this context, because it
   // pushes a new one each time. But using frameTick() may use this context.
   contextStack.push_back(ContextEntry{ImGui::GetCurrentContext(), ImPlot::GetCurrentContext(), nullptr, true});
-  internal::contextStackSize++;
 
   view::invalidateView();
   view::createInitialViewport();
@@ -262,9 +261,6 @@ void checkInitialized() {
 bool isInitialized() { return state::initialized; }
 
 void pushContext(std::function<void()> callbackFunction, bool drawDefaultUI) {
-
-  // WARNING: code duplicated here and in screenshot.cpp
-
 
   // Here, we create a new ImGui context sharing the same window and render
   // with it, al in the midst of an existing ImGui frame. This is a fairly hacky
@@ -295,7 +291,6 @@ void pushContext(std::function<void()> callbackFunction, bool drawDefaultUI) {
   ImGuizmo::PushContext();
 
   contextStack.push_back(ContextEntry{newContext, newPlotContext, callbackFunction, drawDefaultUI});
-  internal::contextStackSize++;
 
   if (contextStack.size() > 50) {
     // Catch bugs with nested show()
@@ -319,7 +314,6 @@ void pushContext(std::function<void()> callbackFunction, bool drawDefaultUI) {
       ImGuizmo::PopContext();
     }
 
-    // WARNING: code duplicated here and in screenshot.cpp
     // Workaround overzealous ImGui assertion before destroying any inner context
     // https://github.com/ocornut/imgui/pull/7175
     newIO.BackendPlatformUserData = nullptr;
@@ -358,7 +352,6 @@ void popContext() {
     return;
   }
   contextStack.pop_back();
-  internal::contextStackSize--;
 }
 
 ImGuiContext* getCurrentContext() { return contextStack.empty() ? nullptr : contextStack.back().context; }
@@ -1108,6 +1101,9 @@ void mainLoopIteration() {
   // Rendering
   draw();
   render::engine->swapDisplayBuffers();
+
+  // Post main loop tasks
+  takePendingScreenshots();
 }
 
 void show(size_t forFrames) {
@@ -1199,12 +1195,12 @@ void shutdown(bool allowMidFrameShutdown) {
 
   removeEverything();
   view::clearViewports();
+  clearPendingScreenshots();
 
   // Shut down the render engine
   render::engine->shutdown();
   delete render::engine;
   contextStack.clear();
-  internal::contextStackSize = 0;
   render::engine = nullptr;
   state::backend = "";
   state::initialized = false;

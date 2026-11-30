@@ -23,9 +23,6 @@ namespace internal {
 // Get a unique identifier
 uint64_t getNextUniqueID();
 
-// How many layers deep in the polyscope context stack are we
-extern int contextStackSize;
-
 // Usually false in normal rendering. For certain situations like transparency where we render multiple times from the
 // same view, this is set to true for passes after the first, so we can skip repeated work that would not change.
 extern bool& renderPassIsRedraw;
