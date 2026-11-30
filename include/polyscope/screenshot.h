@@ -16,9 +16,9 @@ struct ScreenshotOptions {
 // NOTE: options.includeUI cannot be used while a frame is being drawn (e.g. from the userCallback), the after-frame
 // variant below works instead
 //
-// NOTE: if you have a userCallback which has side effects (e.g. advancing a simulation), it will be executed one or
-// more times internally while taking the screenshot, possibly leading to confusing behavior. Consider using frameTick()
-// instead and avoiding side-effects in callbacks.
+// NOTE: with options.includeUI=true, if you have a userCallback which has side effects (e.g. advancing a simulation),
+// it will be executed one or more times internally while taking the screenshot, possibly leading to confusing behavior.
+// Consider using frameTick() instead and avoiding side-effects in callbacks.
 void screenshot(const ScreenshotOptions& options = {}); // automatic file names like `screenshot_000000.png`
 void screenshot(std::string filename, const ScreenshotOptions& options = {});
 
@@ -30,9 +30,9 @@ std::vector<unsigned char> screenshotToBuffer(const ScreenshotOptions& options =
 // If no frame is being drawn, the screenshot is taken immediately.
 // The main benefit of this variant is that it can capture the ImGUI UI via options.includeUI.
 //
-// NOTE: if you have a userCallback which has side effects (e.g. advancing a simulation), it will be executed one or
-// more times internally while taking the screenshot, possibly leading to confusing behavior. Consider using frameTick()
-// instead and avoiding side-effects in callbacks.
+// NOTE: with options.includeUI=true, if you have a userCallback which has side effects (e.g. advancing a simulation),
+// it will be executed one or more times internally while taking the screenshot, possibly leading to confusing behavior.
+// Consider using frameTick() instead and avoiding side-effects in callbacks.
 void screenshotAfterFrameFinishes(const ScreenshotOptions& options = {});
 void screenshotAfterFrameFinishes(std::string filename, const ScreenshotOptions& options = {});
 
