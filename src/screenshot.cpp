@@ -6,9 +6,8 @@
 
 #include "stb_image_write.h"
 
-#include "ImGuizmo.h"
 #include "imgui.h"
-#include "implot.h"
+#include "imgui_internal.h"
 
 #include <algorithm>
 #include <chrono>
@@ -29,6 +28,12 @@ namespace {
 // A brief flash over the window, as feedback that the screenshot button saved an image
 // TODO show some popup text with the name of the saved file, via some messages interface or something
 std::chrono::steady_clock::time_point screenshotFlashStart; // the default value is far in the past
+bool flashAfterPendingScreenshots = false;
+
+// Requests from screenshotAfterFrameFinishes(), waiting for the current frame to finish
+std::vector<std::pair<std::string, ScreenshotOptions>> pendingScreenshots;
+
+bool drawingScreenshotWithUI = false; // true while drawing a screenshot which includes the UI
 
 bool hasExtension(std::string str, std::string ext) {
 
@@ -43,15 +48,22 @@ bool hasExtension(std::string str, std::string ext) {
 }
 
 // Helper to actually do the render pass and return the result in a buffer
-std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options = {}) {
+// settleFrames: extra frames to draw first when including the UI, so that ImGui can settle its window layout
+std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, int settleFrames = 3) {
   checkInitialized();
 
-  if (options.includeUI && internal::contextStackSize > 1) {
-    error("Screenshot with includeUI=true is not supported within show(). See docs for details and workarounds.");
-    return std::vector<unsigned char>();
+  if (drawingScreenshotWithUI) {
+    exception("Cannot take a screenshot while another screenshot with the UI is being drawn, such as from inside the "
+              "userCallback which runs as part of it. If really needed, take it after the frame finishes instead.");
+  }
+
+  if (options.includeUI && isUIFrameInProgress()) {
+    exception("Cannot take a screenshot with includeUI=true while the UI is being drawn, such as from inside the "
+              "userCallback. Either set includeUI=false, or call screenshotAfterFrameFinishes() instead.");
   }
 
   render::engine->setUseAltDisplayBuffer(true);
+  drawingScreenshotWithUI = options.includeUI;
 
   // == Make sure we render first
   processLazyProperties();
@@ -60,67 +72,13 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options = 
   bool requestedAlready = redrawRequested();
   requestRedraw();
 
-  // There's a ton of junk needed here to handle the includeUI case...
-  // Create a new context and push it on to the stack
-  // FIXME this solution doesn't really work, it forgets UI state like which nodes were open, scrolled setting, etc.
-  // I'm not sure if it's possible to do this like we want in ImGui. The alternate solution would be to save the render
-  // from the previous render pass, but I think that comes with other problems on the Polyscope side. I'm not sure what
-  // the answer is.
-
-
-  ImGuiContext* oldContext;
-  ImGuiContext* newContext;
-  ImPlotContext* oldPlotContext;
-  ImPlotContext* newPlotContext;
-  ImGuiIO* oldIO;
-  ImGuiIO* newIO;
   if (options.includeUI) {
-
-    // NOTE: error check above ensure internal::contextStackSize == 1 (cannot be called during show())
-
-    // Create a new context and push it on to the stack
-    oldIO = &ImGui::GetIO(); // used to GLFW + OpenGL data to the new IO object
-    oldContext = ImGui::GetCurrentContext();
-    oldPlotContext = ImPlot::GetCurrentContext();
-#ifdef IMGUI_HAS_DOCK
-    // WARNING this code may not currently work, recent versions of imgui have changed this functionality,
-    // and we do not regularly test with the docking branch.
-    ImGuiPlatformIO& oldPlatformIO = ImGui::GetPlatformIO();
-#endif
-    render::engine->createNewImGuiContext();
-    newContext = ImGui::GetCurrentContext();
-    newIO = &ImGui::GetIO();
-    newPlotContext = ImPlot::GetCurrentContext();
-    render::engine->updateImGuiContext(oldContext, oldIO, newContext, newIO);
-#ifdef IMGUI_HAS_DOCK
-    // see warning above
-    ImGui::GetMainViewport()->PlatformHandle = oldPlatformIO.Viewports[0]->PlatformHandle;
-#endif
-    ImGuizmo::PushContext();
-
-    // render a few times, to let imgui shake itself out
-    for (int i = 0; i < 3; i++) {
-      draw(options.includeUI, false);
+    for (int i = 0; i < settleFrames; i++) {
+      draw(true, false);
     }
   }
 
   draw(options.includeUI, false);
-
-  if (options.includeUI) {
-    ImGui::SetCurrentContext(oldContext);
-    ImPlot::SetCurrentContext(oldPlotContext);
-    render::engine->updateImGuiContext(newContext, newIO, oldContext, oldIO);
-    ImGuizmo::PopContext();
-
-    // WARNING: code duplicated here and in screenshot.cpp
-    // Workaround overzealous ImGui assertion before destroying any inner context
-    // https://github.com/ocornut/imgui/pull/7175
-    newIO->BackendPlatformUserData = nullptr;
-    newIO->BackendRendererUserData = nullptr;
-    ImPlot::DestroyContext(newPlotContext);
-    ImGui::DestroyContext(newContext);
-  }
-
 
   if (requestedAlready) {
     requestRedraw();
@@ -130,6 +88,9 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options = 
   int w = view::bufferWidth;
   int h = view::bufferHeight;
   std::vector<unsigned char> buff = render::engine->readAltDisplayBuffer();
+
+  render::engine->setUseAltDisplayBuffer(false);
+  drawingScreenshotWithUI = false;
 
   // Set alpha to 1
   if (!options.transparentBackground) {
@@ -141,11 +102,30 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options = 
     }
   }
 
-  render::engine->setUseAltDisplayBuffer(false);
-
   return buff;
 }
 
+void saveScreenshot(const std::string& filename, ScreenshotOptions options, int settleFrames) {
+  checkInitialized();
+
+  // only pngs can be written with transparency
+  if (!hasExtension(filename, ".png")) {
+    options.transparentBackground = false;
+  }
+
+  std::vector<unsigned char> buff = getRenderInBuffer(options, settleFrames);
+  int w = view::bufferWidth;
+  int h = view::bufferHeight;
+
+  // Save to file
+  saveImage(filename, &(buff.front()), w, h, 4);
+}
+
+std::string nextScreenshotName() {
+  char buff[50];
+  snprintf(buff, 50, "screenshot_%06zu%s", state::screenshotInd, options::screenshotExtension.c_str());
+  return std::string(buff);
+}
 
 } // namespace
 
@@ -179,22 +159,7 @@ void saveImage(std::string name, unsigned char* buffer, int w, int h, int channe
   }
 }
 
-void screenshot(std::string filename, const ScreenshotOptions& options) {
-  checkInitialized();
-  ScreenshotOptions thisOptions = options; // we may modify it below
-
-  // only pngs can be written with transparency
-  if (!hasExtension(filename, ".png")) {
-    thisOptions.transparentBackground = false;
-  }
-
-  std::vector<unsigned char> buff = getRenderInBuffer(thisOptions);
-  int w = view::bufferWidth;
-  int h = view::bufferHeight;
-
-  // Save to file
-  saveImage(filename, &(buff.front()), w, h, 4);
-}
+void screenshot(std::string filename, const ScreenshotOptions& options) { saveScreenshot(filename, options, 3); }
 
 void screenshot(std::string filename, bool transparentBG) {
   ScreenshotOptions options;
@@ -203,14 +168,7 @@ void screenshot(std::string filename, bool transparentBG) {
 }
 
 void screenshot(const ScreenshotOptions& options) {
-
-  // construct the filename for the output
-  char buff[50];
-  snprintf(buff, 50, "screenshot_%06zu%s", state::screenshotInd, options::screenshotExtension.c_str());
-  std::string defaultName(buff);
-
-  screenshot(defaultName, options);
-
+  screenshot(nextScreenshotName(), options);
   state::screenshotInd++;
 }
 
@@ -233,17 +191,73 @@ std::vector<unsigned char> screenshotToBuffer(bool transparentBG) {
   return screenshotToBuffer(options);
 }
 
+// === Screenshots taken after the frame finishes
+
+void screenshotAfterFrameFinishes(std::string filename, const ScreenshotOptions& options) {
+  checkInitialized();
+
+  // drawing a screenshot runs the userCallback again, which must not repeat its request
+  if (drawingScreenshotWithUI) return;
+
+  if (isUIFrameInProgress()) {
+    pendingScreenshots.emplace_back(filename, options);
+  } else {
+    screenshot(filename, options);
+  }
+}
+
+void screenshotAfterFrameFinishes(const ScreenshotOptions& options) {
+  if (drawingScreenshotWithUI) return; // (as above, and don't advance the numbering)
+  screenshotAfterFrameFinishes(nextScreenshotName(), options);
+  state::screenshotInd++;
+}
+
+void takePendingScreenshots() {
+  std::vector<std::pair<std::string, ScreenshotOptions>> requests;
+  requests.swap(pendingScreenshots);
+  for (const auto& request : requests) {
+    // no need to draw extra frames to settle the UI layout, we are following right after a frame
+    saveScreenshot(request.first, request.second, 0);
+  }
+
+  if (flashAfterPendingScreenshots) { // started only now, so that saving doesn't cut into the fade
+    screenshotFlashStart = std::chrono::steady_clock::now();
+    flashAfterPendingScreenshots = false;
+  }
+}
+
+void clearPendingScreenshots() {
+  pendingScreenshots.clear();
+  flashAfterPendingScreenshots = false;
+}
+
+bool isUIFrameInProgress() {
+  ImGuiContext* context = ImGui::GetCurrentContext();
+  return context != nullptr && context->WithinFrameScope;
+}
+
+bool isDrawingScreenshot() { return drawingScreenshotWithUI; }
+
 // === UI
 
 void buildScreenshotGui() {
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(1.0f, 0.0f));
+  // with the UI, the flash only comes after the frame is finished, so don't light up the button before then
+  ImGuiCol pressedColor = options::screenshotWithImGuiUI ? ImGuiCol_ButtonHovered : ImGuiCol_ButtonActive;
+  ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(pressedColor));
   ImGui::Button("Screenshot");
+  ImGui::PopStyleColor();
   if (ImGui::IsItemActivated()) { // act on mouse down, so the button doesn't light up before the flash
     ScreenshotOptions options;
     options.transparentBackground = options::screenshotTransparency;
     options.includeUI = options::screenshotWithImGuiUI;
-    screenshot(options);
-    screenshotFlashStart = std::chrono::steady_clock::now();
+    if (options.includeUI) {
+      screenshotAfterFrameFinishes(options); // the UI can only be captured once this frame is finished
+      flashAfterPendingScreenshots = true;
+    } else {
+      screenshot(options);
+      screenshotFlashStart = std::chrono::steady_clock::now();
+    }
   }
   ImGui::SameLine();
   if (ImGui::ArrowButton("##Option", ImGuiDir_Down)) {
@@ -253,7 +267,7 @@ void buildScreenshotGui() {
   if (ImGui::BeginPopup("ScreenshotOptionsPopup")) {
 
     ImGui::Checkbox("with transparency", &options::screenshotTransparency);
-    // ImGui::Checkbox("with UI", &options::screenshotWithImGuiUI); // temporarily disabled while broken
+    ImGui::Checkbox("with UI", &options::screenshotWithImGuiUI);
 
     if (ImGui::BeginMenu("file format")) {
       if (ImGui::MenuItem(".png", NULL, options::screenshotExtension == ".png")) options::screenshotExtension = ".png";
@@ -266,6 +280,8 @@ void buildScreenshotGui() {
 }
 
 void drawScreenshotFlash() {
+  if (drawingScreenshotWithUI) return; // keep the flash out of screenshots which include the UI
+
   const float duration = 0.25; // seconds
   const float maxAlpha = 0.45;
 

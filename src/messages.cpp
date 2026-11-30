@@ -279,7 +279,8 @@ void warning(std::string baseMessage, std::string detailMessage) {
 
 void showDelayedWarnings() {
 
-  if (showingWarning) {
+  // (a warning dialog opened while drawing a screenshot would not be visible, so wait for the next frame)
+  if (showingWarning || isDrawingScreenshot()) {
     return;
   }
 
