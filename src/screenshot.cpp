@@ -72,6 +72,12 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
   bool requestedAlready = redrawRequested();
   requestRedraw();
 
+  // A transparent screenshot should match the window when viewed over white, so render it against white
+  // (unless the user's background is opaque, in which case nothing will be transparent anyway)
+  const std::array<float, 4> userBgColor = view::bgColor;
+  const bool useWhiteBackground = options.transparentBackground && userBgColor[3] < 1.f;
+  if (useWhiteBackground) view::bgColor = {{1.f, 1.f, 1.f, userBgColor[3]}};
+
   if (options.includeUI) {
     for (int i = 0; i < settleFrames; i++) {
       draw(true, false);
@@ -80,7 +86,8 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
 
   draw(options.includeUI, false);
 
-  if (requestedAlready) {
+  view::bgColor = userBgColor;
+  if (requestedAlready || useWhiteBackground) { // (the scene must be redrawn with the user's background)
     requestRedraw();
   }
 
@@ -92,13 +99,26 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
   render::engine->setUseAltDisplayBuffer(false);
   drawingScreenshotWithUI = false;
 
-  // Set alpha to 1
-  if (!options.transparentBackground) {
-    for (int j = 0; j < h; j++) {
-      for (int i = 0; i < w; i++) {
-        int ind = i + j * w;
-        buff[4 * ind + 3] = std::numeric_limits<unsigned char>::max();
+  size_t nPixels = static_cast<size_t>(w) * h;
+  if (options.transparentBackground) {
+    // Some "clever trick" to mostly preserve colors in transparent screenshots, which should be exact for the common
+    // case of white backgrounds. The color was composited over white, but whatever displays the image will composite it
+    // over the background again. Solve for the color which gives the rendered value after that: rendered = alpha*c +
+    // (1-alpha)*white
+    for (size_t ind = 0; ind < nPixels; ind++) {
+      unsigned char* pixel = &buff[4 * ind];
+      int alpha = pixel[3];
+      if (alpha == 0) continue; // fully transparent, the color does not matter
+
+      for (int k = 0; k < 3; k++) {
+        int c = 255 - ((255 - pixel[k]) * 255 + alpha / 2) / alpha;
+        pixel[k] = static_cast<unsigned char>(std::min(std::max(c, 0), 255));
       }
+    }
+  } else {
+    // Set alpha to 1
+    for (size_t ind = 0; ind < nPixels; ind++) {
+      buff[4 * ind + 3] = std::numeric_limits<unsigned char>::max();
     }
   }
 
