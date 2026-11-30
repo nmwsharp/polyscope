@@ -47,6 +47,16 @@ bool hasExtension(std::string str, std::string ext) {
   }
 }
 
+// Call func once for each viewport, with that viewport active
+void forEachViewport(const std::function<void(size_t)>& func) {
+  int savedActiveViewport = view::getActiveViewportIndex();
+  for (int viewportInd = 0; viewportInd < view::getNumViewports(); viewportInd++) {
+    view::activateViewport(viewportInd);
+    func(viewportInd);
+  }
+  view::activateViewport(savedActiveViewport);
+}
+
 // Helper to actually do the render pass and return the result in a buffer
 // settleFrames: extra frames to draw first when including the UI, so that ImGui can settle its window layout
 std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, int settleFrames = 3) {
@@ -72,11 +82,18 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
   bool requestedAlready = redrawRequested();
   requestRedraw();
 
-  // A transparent screenshot should match the window when viewed over white, so render it against white
-  // (unless the user's background is opaque, in which case nothing will be transparent anyway)
-  const std::array<float, 4> userBgColor = view::bgColor;
-  const bool useWhiteBackground = options.transparentBackground && userBgColor[3] < 1.f;
-  if (useWhiteBackground) view::bgColor = {{1.f, 1.f, 1.f, userBgColor[3]}};
+  // Due to nonlinear tonemapping, screenshots with transparency cannot possibly always look right, when the user
+  // later composites them over some other background color. Our compromise is to at least make them look correct over
+  // white, which also requires temporarily forcing the background to be white during the screenshot render.
+  std::vector<std::array<float, 4>> savedBackgroundColors;
+  if (options.transparentBackground) {
+    forEachViewport([&](size_t) {
+      savedBackgroundColors.push_back(view::bgColor);
+      if (view::bgColor[3] < 1.f) { // don't do it for opaque backgrounds
+        view::bgColor = {{1.f, 1.f, 1.f, view::bgColor[3]}};
+      }
+    });
+  }
 
   if (options.includeUI) {
     for (int i = 0; i < settleFrames; i++) {
@@ -86,8 +103,11 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
 
   draw(options.includeUI, false);
 
-  view::bgColor = userBgColor;
-  if (requestedAlready || useWhiteBackground) { // (the scene must be redrawn with the user's background)
+  // Undo any temporary changes to the background colors
+  forEachViewport([&](size_t i) {
+    if (i < savedBackgroundColors.size()) view::bgColor = savedBackgroundColors[i];
+  });
+  if (requestedAlready || options.transparentBackground) { // (the scene must be redrawn with the user's background)
     requestRedraw();
   }
 
@@ -100,6 +120,8 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
   drawingScreenshotWithUI = false;
 
   size_t nPixels = static_cast<size_t>(w) * h;
+  if (nPixels * 4 != buff.size()) exception("Unexpected buffer size from render pass");
+
   if (options.transparentBackground) {
     // Some "clever trick" to mostly preserve colors in transparent screenshots, which should be exact for the common
     // case of white backgrounds. The color was composited over white, but whatever displays the image will composite it

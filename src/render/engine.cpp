@@ -1473,7 +1473,24 @@ void Engine::renderScene(const SceneDrawCallbacks& callbacks) {
 
 void Engine::renderSceneToDisplay() {
   if (!bindDisplay()) return;
-  applyLightingTransform(sceneColorFinal);
+
+  // Apply tonemapping (lighting transform) as we map the rendered scene to the display
+  // Each viewport has its own background color, so process each separately. The first pass covers the whole window
+  // intentionally, so that any area outside of all viewports gets the first viewport's color.
+  int savedActiveViewport = view::getActiveViewportIndex();
+  for (int viewportInd = 0; viewportInd < view::getNumViewports(); viewportInd++) {
+    view::activateViewport(viewportInd);
+    if (viewportInd > 0) {
+      const view::ViewParameters& vp = view::getViewportParameters(viewportInd);
+      if (vp.viewportBufferWidth <= 0 || vp.viewportBufferHeight <= 0) continue;
+      int viewportPosYFromBottom = view::bufferHeight - vp.viewportPosY - vp.viewportBufferHeight;
+      setScissor(vp.viewportPosX, viewportPosYFromBottom, vp.viewportBufferWidth, vp.viewportBufferHeight);
+    }
+
+    applyLightingTransform(sceneColorFinal);
+  }
+  disableScissor();
+  view::activateViewport(savedActiveViewport);
 }
 
 bool Engine::renderPickInActiveViewport(const std::function<void()>& drawPickFn) {

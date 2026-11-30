@@ -1952,7 +1952,6 @@ void propagateViewUpdatesToViewports() {
     vp.viewRelativeMode = viewRelativeMode;
     vp.nearClip = nearClip;
     vp.farClip = farClip;
-    vp.bgColor = bgColor;
     vp.viewMat = viewMat;
     vp.fov = fov;
     vp.viewCenter = viewCenter;
