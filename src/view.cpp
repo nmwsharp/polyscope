@@ -576,6 +576,7 @@ void resetCameraToHomeView() {
   farClip = defaultFarClipRatio;
 
   requestRedraw();
+  propagateViewUpdatesToViewports();
 }
 
 void flyToHomeView() {
