@@ -210,13 +210,21 @@ void info(int verbosityLevel, std::string message) {
   }
 }
 
+namespace {
+// Popups are modal, so the user must be able to see them. We don't want to show them e.g. while headless, or a
+// screenshot is being drawn offscreen.
+bool shouldShowPopups() {
+  return options::displayMessagePopups && isInitialized() && !isHeadless() && !isDrawingScreenshot();
+}
+} // namespace
+
 void error(std::string message) {
   if (options::verbosity > 0) {
     std::cout << options::printPrefix << "[ERROR] " << message << std::endl;
   }
 
   // Enter a modal UI loop showing the error
-  if (options::displayMessagePopups && isInitialized() && !isHeadless()) {
+  if (shouldShowPopups()) {
     auto func = std::bind(buildErrorUI, message, false);
     pushContext(func, false);
   }
@@ -243,7 +251,7 @@ void terminatingError(std::string message) {
   }
 
   // Enter a modal UI loop showing the warning
-  if (options::displayMessagePopups && isInitialized() && !isHeadless()) {
+  if (shouldShowPopups()) {
     auto func = std::bind(buildErrorUI, message, true);
     pushContext(func, false);
   }
@@ -259,7 +267,7 @@ void warning(std::string baseMessage, std::string detailMessage) {
   if (options::verbosity > 0) {
     std::cout << options::printPrefix << "[WARNING] " << baseMessage;
     if (detailMessage != "") std::cout << " --- " << detailMessage;
-    std::cout << std ::endl;
+    std::cout << std::endl;
   }
 
   // Look for a message with the same name

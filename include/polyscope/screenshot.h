@@ -48,7 +48,7 @@ void resetScreenshotIndex();
 
 // Used internally by Polyscope
 bool isUIFrameInProgress();     // is an ImGui frame currently being built
-bool isDrawingScreenshot();     // is an extra frame being drawn to take a screenshot with the UI
+bool isDrawingScreenshot();     // is a screenshot being drawn
 void takePendingScreenshots();  // called after each frame
 void clearPendingScreenshots(); // discard any requests which have not been taken yet
 void buildScreenshotGui();      // the screenshot button and its options menu

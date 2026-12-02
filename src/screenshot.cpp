@@ -33,6 +33,7 @@ bool flashAfterPendingScreenshots = false;
 // Requests from screenshotAfterFrameFinishes(), waiting for the current frame to finish
 std::vector<std::pair<std::string, ScreenshotOptions>> pendingScreenshots;
 
+bool drawingScreenshot = false;       // true while drawing any screenshot (offscreen, so not visible to the user)
 bool drawingScreenshotWithUI = false; // true while drawing a screenshot which includes the UI
 
 bool hasExtension(std::string str, std::string ext) {
@@ -73,6 +74,7 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
   }
 
   render::engine->setUseAltDisplayBuffer(true);
+  drawingScreenshot = true;
   drawingScreenshotWithUI = options.includeUI;
 
   // == Make sure we render first
@@ -117,6 +119,7 @@ std::vector<unsigned char> getRenderInBuffer(const ScreenshotOptions& options, i
   std::vector<unsigned char> buff = render::engine->readAltDisplayBuffer();
 
   render::engine->setUseAltDisplayBuffer(false);
+  drawingScreenshot = false;
   drawingScreenshotWithUI = false;
 
   size_t nPixels = static_cast<size_t>(w) * h;
@@ -278,7 +281,7 @@ bool isUIFrameInProgress() {
   return context != nullptr && context->WithinFrameScope;
 }
 
-bool isDrawingScreenshot() { return drawingScreenshotWithUI; }
+bool isDrawingScreenshot() { return drawingScreenshot; }
 
 // === UI
 

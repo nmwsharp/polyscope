@@ -33,6 +33,9 @@ extern bool& pointCloudEfficiencyWarningReported;
 // global members
 extern FloatingQuantityStructure*& globalFloatingQuantityStructure;
 
+// How many frameTick() calls are currently executing (0 or 1)
+extern int frameTickStack;
+
 
 // == UI and layout related
 extern float imguiStackMargin;

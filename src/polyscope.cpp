@@ -43,7 +43,6 @@ struct ContextEntry {
   bool drawDefaultUI;
 };
 std::vector<ContextEntry> contextStack;
-int frameTickStack = 0;
 
 bool redrawNextFrame = true;
 bool unshowRequested = false;
@@ -291,6 +290,44 @@ void pushContext(std::function<void()> callbackFunction, bool drawDefaultUI) {
   ImGuizmo::PushContext();
 
   contextStack.push_back(ContextEntry{newContext, newPlotContext, callbackFunction, drawDefaultUI});
+  size_t currentContextStackSize = contextStack.size();
+
+  // Clean up the context at the end, even if the main loop exits with an exception (e.g. from the userCallback)
+  // NOTE: we don't really guarantee exception safety in general, it's likely that things are broken if an exception
+  // was thrown. But this handles a few of the worst and most confusing cases.
+  struct PushContextScope {
+    // using a struct like this ensures the destructor runs exactly once at the end of the function, even if an
+    // exception is thrown
+
+    ImGuiContext* oldContext;
+    ImGuiIO* oldIO;
+    ImGuiContext* newContext;
+    ImGuiIO* newIO;
+    ImPlotContext* newPlotContext;
+    size_t pushedStackSize;
+
+    ~PushContextScope() {
+      // Pop the context, unless that has already happened
+      if (contextStack.size() >= pushedStackSize) {
+        popContext();
+      }
+
+      // Restore the previous context, if there was one
+      if (!contextStack.empty()) {
+        ImGui::SetCurrentContext(contextStack.back().context);
+        ImPlot::SetCurrentContext(contextStack.back().plotContext);
+        render::engine->updateImGuiContext(newContext, newIO, oldContext, oldIO);
+        ImGuizmo::PopContext();
+      }
+
+      // Workaround overzealous ImGui assertion before destroying any inner context
+      // https://github.com/ocornut/imgui/pull/7175
+      newIO->BackendPlatformUserData = nullptr;
+      newIO->BackendRendererUserData = nullptr;
+      ImPlot::DestroyContext(newPlotContext);
+      ImGui::DestroyContext(newContext);
+    }
+  } pushContextScope{oldContext, &oldIO, newContext, &newIO, newPlotContext, currentContextStackSize};
 
   if (contextStack.size() > 50) {
     // Catch bugs with nested show()
@@ -302,47 +339,16 @@ void pushContext(std::function<void()> callbackFunction, bool drawDefaultUI) {
   render::engine->showWindow();
 
   // Re-enter main loop until the context has been popped
-  size_t currentContextStackSize = contextStack.size();
+  while (contextStack.size() >= currentContextStackSize) {
 
-  // Helper lambda to perform cleanup of the context
-  auto cleanupContext = [&]() {
-    // Restore the previous context, if there was one
-    if (!contextStack.empty()) {
-      ImGui::SetCurrentContext(contextStack.back().context);
-      ImPlot::SetCurrentContext(contextStack.back().plotContext);
-      render::engine->updateImGuiContext(newContext, &newIO, oldContext, &oldIO);
-      ImGuizmo::PopContext();
+    sleepForFramerate();
+    mainLoopIteration();
+
+    // auto-exit if the window is closed
+    if (render::engine->windowRequestsClose()) {
+      popContext();
     }
-
-    // Workaround overzealous ImGui assertion before destroying any inner context
-    // https://github.com/ocornut/imgui/pull/7175
-    newIO.BackendPlatformUserData = nullptr;
-    newIO.BackendRendererUserData = nullptr;
-    ImPlot::DestroyContext(newPlotContext);
-    ImGui::DestroyContext(newContext);
-  };
-
-  try {
-    while (contextStack.size() >= currentContextStackSize) {
-
-      sleepForFramerate();
-      mainLoopIteration();
-
-      // auto-exit if the window is closed
-      if (render::engine->windowRequestsClose()) {
-        popContext();
-      }
-    }
-  } catch (...) {
-    // Ensure cleanup happens even if an exception is thrown
-    // NOTE: we don't really guarantee exception safety in general, it's likely that things are broken if an excpetion
-    // was thrown. But this handles a few of the worst and most confusing cases.
-    popContext();
-    cleanupContext();
-    throw; // re-throw the exception after cleanup
   }
-
-  cleanupContext();
 }
 
 
@@ -363,25 +369,16 @@ void frameTick() {
   if (contextStack.size() > 1) {
     exception("Do not call frameTick() while show() is already looping the main loop.");
   }
-  if (frameTickStack > 0) {
+  if (internal::frameTickStack > 0) {
     exception("You called frameTick() while a previous call was in the midst of executing. Do not re-enter frameTick() "
               "or call it recursively.");
   }
 
 
   // == Logic for frame tick FPS limits
-  bool savedVsyncValue = false;         // see below
-  bool needToRestoreVSyncValue = false; // need to save this, the setting could change during mainLoopIteration()
   switch (options::frameTickLimitFPSMode) {
   case LimitFPSMode::IgnoreLimits:
-    // Ugly workaround to preserve the API:
-    // We want vsync to be disabled if we're ignoring fps limits (otherwise the platform will potentially block on
-    // render swap to match the displays refresh rate). But it's currently a bool read in the render call and I don't
-    // want to change that API. So we temporarily set it to false and restore the value after. ONEDAY: when we have a
-    // major version update, change the API on the vsync setting to make this unecessary
-    savedVsyncValue = options::enableVSync;
-    options::enableVSync = false;
-    needToRestoreVSyncValue = true;
+    // nothing to do, the vsync setting is also ignored in this mode (see GLEngineGLFW::makeContextCurrent())
     break;
   case LimitFPSMode::BlockToHitTarget:
     sleepForFramerate();
@@ -394,17 +391,29 @@ void frameTick() {
   }
 
 
-  frameTickStack++;
+  // Clean up at the end of the frame, even if the main loop exits with an exception (e.g. from the userCallback)
+  struct FrameTickScope {
+    // using a struct like this ensures the destructor runs exactly once at the end of the function, even if an
+    // exception is thrown
+
+    ~FrameTickScope() {
+      internal::frameTickStack--;
+
+      // An exception partway through the main loop leaves the ImGui frame open
+      if (isUIFrameInProgress()) {
+        ImGuiIO& io = ImGui::GetIO();
+        bool savedAssert = io.ConfigErrorRecoveryEnableAssert;
+        io.ConfigErrorRecoveryEnableAssert = false; // we expect unbalanced calls here, don't abort over them
+        ImGui::EndFrame();
+        io.ConfigErrorRecoveryEnableAssert = savedAssert;
+      }
+    }
+  } frameTickScope;
+
+  internal::frameTickStack++;
   render::engine->showWindow();
 
   mainLoopIteration();
-
-  if (needToRestoreVSyncValue) {
-    // restore saved value, see note above
-    options::enableVSync = savedVsyncValue;
-  }
-
-  frameTickStack--;
 }
 
 void requestRedraw() { redrawNextFrame = true; }
@@ -784,7 +793,7 @@ void buildPolyscopeGui() {
     ImGui::Text("Last: %.1f ms/frame (%.1f fps)", 1e-3f * lastMainLoopDurationMicrosec,
                 1.e6f / lastMainLoopDurationMicrosec);
 
-    bool isFrameTickShow = frameTickStack > 0;
+    bool isFrameTickShow = internal::frameTickStack > 0;
     if (isFrameTickShow) {
       // build a little combo box to pick fps mode
       constexpr std::array<LimitFPSMode, 3> limitFPSModeVals = {
@@ -974,7 +983,10 @@ void buildPickGui() {
 
 void buildUserGuiAndInvokeCallback() {
 
-  if (!options::invokeUserCallbackForNestedShow && (contextStack.size() + frameTickStack) > 2) {
+  // How many main loops (show() or frameTick()) are running, one inside another. First entry is base.
+  int mainLoopDepth = static_cast<int>(contextStack.size()) - 1 + internal::frameTickStack;
+  if (!options::invokeUserCallbackForNestedShow && mainLoopDepth > 1) {
+    // By default, don't invoke the callback in a nested loop, e.g. if show() is called from inside the callback
     return;
   }
 
@@ -1184,9 +1196,10 @@ void removeEverything() {
 void shutdown(bool allowMidFrameShutdown) {
   checkInitialized();
 
-  if (!allowMidFrameShutdown && contextStack.size() > 1) {
+  if (!allowMidFrameShutdown && (contextStack.size() > 1 || internal::frameTickStack > 0)) {
     terminatingError("shutdown() was called mid-frame (e.g. in a per-frame callback, or UI element). This is not "
-                     "permitted, shutdown() may only be called when the main loop is not executing.");
+                     "permitted, shutdown() may only be called when the main loop is not executing. See unshow() for "
+                     "one alternate option.");
   }
 
   if (options::usePrefsFile) {
