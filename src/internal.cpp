@@ -15,6 +15,8 @@ bool& renderPassIsRedraw = state::globalContext.renderPassIsRedraw;
 bool& pointCloudEfficiencyWarningReported = state::globalContext.pointCloudEfficiencyWarningReported;
 FloatingQuantityStructure*& globalFloatingQuantityStructure = state::globalContext.globalFloatingQuantityStructure;
 
+int frameTickStack = 0;
+
 float imguiStackMargin = 10;
 float lastWindowHeightPolyscope = 200;
 float lastWindowHeightUser = 200;

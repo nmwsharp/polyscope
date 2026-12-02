@@ -5,6 +5,7 @@
 #include "polyscope/render/opengl/gl_engine_glfw.h"
 
 #include "polyscope/imgui_config.h"
+#include "polyscope/internal.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
 
@@ -300,7 +301,11 @@ void GLEngineGLFW::swapDisplayBuffers() {
 
 void GLEngineGLFW::makeContextCurrent() {
   glfwMakeContextCurrent(mainWindow);
-  glfwSwapInterval(options::enableVSync ? 1 : 0);
+
+  // vsync would make swapping buffers wait for the display, but frameTick() with IgnoreLimits is meant to run freely
+  bool ignoreLimits = internal::frameTickStack > 0 && options::frameTickLimitFPSMode == LimitFPSMode::IgnoreLimits;
+  bool useVsync = options::enableVSync && !ignoreLimits;
+  glfwSwapInterval(useVsync ? 1 : 0);
 }
 
 void GLEngineGLFW::focusWindow() { glfwFocusWindow(mainWindow); }
