@@ -9,3 +9,4 @@
 #include "polyscope/floating_quantity.h"
 #include "polyscope/floating_quantity_structure.h"
 #include "polyscope/image_quantity.h"
+#include "polyscope/integer_label_quantity.h"

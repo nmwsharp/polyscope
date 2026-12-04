@@ -28,6 +28,8 @@ class Quantity;
 class FloatingQuantity;
 class ScalarImageQuantity;
 class ColorImageQuantity;
+class IntegerLabelQuantity;
+class IndexLabelQuantity;
 class DepthRenderImageQuantity;
 class ColorRenderImageQuantity;
 class ScalarRenderImageQuantity;
@@ -236,7 +238,18 @@ public:
   addRawColorAlphaRenderImageQuantity(std::string name, size_t dimX, size_t dimY, const T1& depthData,
                                       const T2& colorData, ImageOrigin imageOrigin = ImageOrigin::UpperLeft);
 
+  // Integer labels at 3D positions, which are drawn as the digits of the integer
+  template <class P, class V>
+  IntegerLabelQuantity* addIntegerLabelQuantity(std::string name, const P& positions, const V& values);
+
+  // Label the elements of a buffer of positions with their indices, as an IndexLabelQuantity. The buffer is shared
+  // rather than copied, so the labels follow any updates to it, and it must live at least as long as this structure.
+  IndexLabelQuantity* addIndexLabelQuantity(std::string name, render::ManagedBuffer<glm::vec3>& positions);
+
   // === Floating Quantity impls
+  IntegerLabelQuantity* addIntegerLabelQuantityImpl(std::string name, const std::vector<glm::vec3>& positions,
+                                                    const std::vector<int32_t>& values);
+
   ScalarImageQuantity* addScalarImageQuantityImpl(std::string name, size_t dimX, size_t dimY,
                                                   const std::vector<float>& values, ImageOrigin imageOrigin,
                                                   DataType type);

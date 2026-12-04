@@ -609,6 +609,23 @@ ScalarImageQuantity* Structure::addScalarImageQuantityImpl(std::string name, siz
 }
 
 
+IntegerLabelQuantity* Structure::addIntegerLabelQuantityImpl(std::string name, const std::vector<glm::vec3>& positions,
+                                                             const std::vector<int32_t>& values) {
+  checkForQuantityWithNameAndDeleteOrError(name);
+  IntegerLabelQuantity* q = new IntegerLabelQuantity(name, *this, positions, values);
+  addQuantity(q);
+  return q;
+}
+
+
+IndexLabelQuantity* Structure::addIndexLabelQuantity(std::string name, render::ManagedBuffer<glm::vec3>& positions) {
+  checkForQuantityWithNameAndDeleteOrError(name);
+  IndexLabelQuantity* q = new IndexLabelQuantity(name, *this, positions);
+  addQuantity(q);
+  return q;
+}
+
+
 ColorImageQuantity* Structure::addColorImageQuantityImpl(std::string name, size_t dimX, size_t dimY,
                                                          const std::vector<glm::vec4>& values,
                                                          ImageOrigin imageOrigin) {
