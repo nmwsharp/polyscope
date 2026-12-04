@@ -252,7 +252,8 @@ glm::ivec2 bufferIndsViewportToGlobal(glm::ivec2 bufferInds, int32_t viewportInd
 
 // == Viewport helpers
 
-// High-level helper to create a grid of viewports and arrange them in a grid
+// High-level helper to create a grid of viewports and arrange them in a grid.
+// To title the viewports, try addViewportLabels()
 void createViewportGrid(int gridWidth, int gridHeight);
 
 // Manually create viewports and arrange them

@@ -74,6 +74,7 @@ public:
   void shutdownImGui() override;
   void ImGuiNewFrame() override;
   void ImGuiRender() override;
+  void ImGuiRenderDrawData(ImDrawData* drawData) override;
 
 protected:
   // Function pointers for dynamic loading of EGL and extensions

@@ -78,6 +78,7 @@ public:
   void shutdownImGui() override;
   void ImGuiNewFrame() override;
   void ImGuiRender() override;
+  void ImGuiRenderDrawData(ImDrawData* drawData) override;
   void configureImGui() override;
 
 protected:

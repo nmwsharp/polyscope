@@ -544,10 +544,15 @@ void GLEngineEGL::ImGuiNewFrame() {
   ImGuizmo::BeginFrame();
 }
 
+void GLEngineEGL::ImGuiRenderDrawData(ImDrawData* drawData) {
+  ImGui_ImplOpenGL3_NewFrame(); // makes sure the backend is set up, even if no ImGui frame has run yet
+  ImGui_ImplOpenGL3_RenderDrawData(drawData);
+  invalidateBoundProgram();
+}
+
 void GLEngineEGL::ImGuiRender() {
   ImGui::Render();
-  ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-  invalidateBoundProgram();
+  ImGuiRenderDrawData(ImGui::GetDrawData());
   currRenderFramebuffer = nullptr;
   clearResourcesPreservedForImguiFrame();
 }

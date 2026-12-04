@@ -217,6 +217,26 @@ POLYSCOPE_DEFINE_ENUM_NAMES(ParamVizStyle,
     {ParamVizStyle::CHECKER_ISLANDS, "Checker Islands"}
 );
 
+// How the coordinates of an annotation are interpreted
+enum class AnnotationSpace { 
+    Screen = 0, // normalized screen coordinates, (0,0) is the top-left of the window and (1,1) is the bottom-right
+    Viewport    // like Screen, but relative to one viewport (which the annotation specifies), so it follows the viewport
+                // if it moves or resizes
+};
+POLYSCOPE_DEFINE_ENUM_NAMES(AnnotationSpace,
+    {AnnotationSpace::Screen, "Screen"},
+    {AnnotationSpace::Viewport, "Viewport"}
+);
+
+// A location on the screen, or within a rectangular area of it such as a viewport. Used to place things like labels.
+// More options (Center, Left, Right, TopLeft, TopRight, BottomLeft, BottomRight) should be added as needed.
+enum class ScreenLocation { Top = 0, Bottom };
+POLYSCOPE_DEFINE_ENUM_NAMES(ScreenLocation,
+    {ScreenLocation::Top, "Top"},
+    {ScreenLocation::Bottom, "Bottom"}
+);
+
+
 enum class ManagedBufferType {
   Float,
   Double,

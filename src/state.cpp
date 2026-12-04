@@ -18,6 +18,7 @@ float& lengthScale = globalContext.lengthScale;
 std::tuple<glm::vec3, glm::vec3>& boundingBox = globalContext.boundingBox;
 std::vector<std::unique_ptr<SlicePlane>>& slicePlanes = globalContext.slicePlanes;
 std::vector<WeakHandle<Widget>>& widgets = globalContext.widgets;
+std::map<std::string, std::map<std::string, std::unique_ptr<Annotation>>>& annotations = globalContext.annotations;
 std::function<void()>& userCallback = globalContext.userCallback;
 std::function<void(const std::vector<std::string>&)> filesDroppedCallback = globalContext.filesDroppedCallback;
 

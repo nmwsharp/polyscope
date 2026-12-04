@@ -534,6 +534,7 @@ struct SceneDrawCallbacks {
   std::function<void()> drawStructures;
   std::function<void()> drawStructuresDelayed;
   std::function<void()> drawSlicePlanes;
+  std::function<void()> drawAnnotations; // drawn last, on top of everything in the scene
 };
 
 struct PickBufferSample {
@@ -640,6 +641,9 @@ public:
   virtual void shutdownImGui() = 0;
   virtual void ImGuiNewFrame() = 0;
   virtual void ImGuiRender() = 0;
+
+  // Draw an ImDrawData to the bound display, which need not be associated with the current ImGui frame
+  virtual void ImGuiRenderDrawData(ImDrawData* drawData) = 0;
 
   void setImGuiStyle();
 
