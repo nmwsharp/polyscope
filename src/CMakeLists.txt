@@ -26,6 +26,7 @@ list (APPEND BACKEND_SRCS
     render/opengl/shaders/lighting_shaders.cpp
     render/opengl/shaders/grid_shaders.cpp
     render/opengl/shaders/ground_plane_shaders.cpp
+    render/opengl/shaders/label_shaders.cpp
     render/opengl/shaders/gizmo_shaders.cpp
     render/opengl/shaders/histogram_shaders.cpp
     render/opengl/shaders/surface_mesh_shaders.cpp
@@ -243,6 +244,7 @@ SET(SRCS
 
   # Floating quantities
   floating_quantity_structure.cpp
+  integer_label_quantity.cpp
   floating_quantity.cpp
   image_quantity_base.cpp
   scalar_image_quantity.cpp
@@ -260,6 +262,7 @@ SET(SRCS
 
   ## Embedded binary data
   render/bindata/bindata_font_lato_regular.cpp
+  render/bindata/bindata_digit_atlas.cpp
   render/bindata/bindata_font_cousine_regular.cpp
   render/bindata/bindata_font_lucide_icons.cpp
   render/bindata/concrete_seamless.cpp
@@ -304,6 +307,7 @@ SET(HEADERS
   ${INCLUDE_ROOT}/file_helpers.h
   ${INCLUDE_ROOT}/floating_quantity_structure.h
   ${INCLUDE_ROOT}/floating_quantity.h
+  ${INCLUDE_ROOT}/integer_label_quantity.h
   ${INCLUDE_ROOT}/floating_quantities.h
   ${INCLUDE_ROOT}/group.h
   ${INCLUDE_ROOT}/image_quantity.h

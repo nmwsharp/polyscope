@@ -16,6 +16,7 @@
 
 #include "polyscope/color_image_quantity.h"
 #include "polyscope/floating_quantity.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/scalar_image_quantity.h"
 
 #include <vector>
@@ -29,6 +30,7 @@ class FloatingQuantityStructure;
 class Quantity;
 class ScalarImageQuantity;
 class ColorImageQuantity;
+class IntegerLabelQuantity;
 
 
 class FloatingQuantityStructure : public Structure {
@@ -77,6 +79,10 @@ ScalarImageQuantity* addScalarImageQuantity(std::string name, size_t dimX, size_
 template <class T>
 ColorImageQuantity* addColorImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgb,
                                           ImageOrigin imageOrigin);
+
+// Integer labels at 3D positions, which are drawn as the digits of the integer. There is one value per position.
+template <class P, class V>
+IntegerLabelQuantity* addIntegerLabelQuantity(std::string name, const P& positions, const V& values);
 
 template <class T>
 ColorImageQuantity* addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgba,

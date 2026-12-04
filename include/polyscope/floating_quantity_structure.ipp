@@ -14,6 +14,12 @@ ScalarImageQuantity* addScalarImageQuantity(std::string name, size_t dimX, size_
   return q->addScalarImageQuantity(name, dimX, dimY, values, imageOrigin, type);
 }
 
+template <class P, class V>
+IntegerLabelQuantity* addIntegerLabelQuantity(std::string name, const P& positions, const V& values) {
+  FloatingQuantityStructure* q = getGlobalFloatingQuantityStructure();
+  return q->addIntegerLabelQuantity(name, positions, values);
+}
+
 template <class T>
 ColorImageQuantity* addColorImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgb,
                                           ImageOrigin imageOrigin) {

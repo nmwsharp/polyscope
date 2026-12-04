@@ -19,6 +19,13 @@ ScalarImageQuantity* Structure::addScalarImageQuantity(std::string name, size_t 
   return this->addScalarImageQuantityImpl(name, dimX, dimY, standardizeArray<float, T>(values), imageOrigin, type);
 }
 
+template <class P, class V>
+IntegerLabelQuantity* Structure::addIntegerLabelQuantity(std::string name, const P& positions, const V& values) {
+  std::vector<glm::vec3> standardPositions = standardizeVectorArray<glm::vec3, 3>(positions);
+  validateSize(values, standardPositions.size(), "integer label values " + name);
+  return this->addIntegerLabelQuantityImpl(name, standardPositions, standardizeArray<int32_t, V>(values));
+}
+
 template <class T>
 ColorImageQuantity* Structure::addColorImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgb,
                                                      ImageOrigin imageOrigin) {
