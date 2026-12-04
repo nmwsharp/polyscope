@@ -2,11 +2,13 @@
 
 #include "polyscope_test.h"
 
+#include "polyscope/annotation.h"
 #include "polyscope/curve_network.h"
 #include "polyscope/pick.h"
 #include "polyscope/point_cloud.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/surface_mesh.h"
+#include "polyscope/text_label.h"
 #include "polyscope/types.h"
 #include "polyscope/volume_mesh.h"
 
@@ -162,6 +164,10 @@ TEST_F(PolyscopeTest, Screenshot) {
   polyscope::show(3);
   polyscope::state::userCallback = nullptr;
   EXPECT_TRUE(std::ifstream("test_screenshot_later.png").good());
+
+  // with a label
+  polyscope::addTextLabel("hello", glm::vec2{.5f, .5f}); // annotations are included in screenshots
+  polyscope::removeAllAnnotations();
 }
 
 TEST_F(PolyscopeTest, ScreenshotBuffer) {
@@ -257,6 +263,11 @@ TEST_F(PolyscopeTest, ViewportManagement) {
   polyscope::view::createViewportGrid(2, 1);
   EXPECT_EQ(polyscope::view::getNumViewports(), 2);
   polyscope::show(3);
+
+  // test the viewport labels
+  polyscope::addViewportLabels({"left", "right"});
+  polyscope::show(3);
+  polyscope::removeAllAnnotations();
 
   // activateViewport / getActiveViewportIndex
   polyscope::view::activateViewport(1);
@@ -679,4 +690,26 @@ TEST_F(PolyscopeTest, ViewportAndWindowEdgeSizes) {
   polyscope::view::setWindowSize(std::get<0>(origSize), std::get<1>(origSize));
   polyscope::view::createViewportGrid(1, 1);
   polyscope::removeAllStructures();
+}
+
+
+TEST_F(PolyscopeTest, TextLabelAnnotations) {
+  polyscope::TextLabel* label = polyscope::addTextLabel("label A", "hello", glm::vec2{.5f, .5f});
+  label->setColor({1.f, 0.f, 0.f, 1.f})->setAnchor({.5f, .5f})->setSize(2.f)->setBackgroundColor({1.f, 1.f, 1.f, .5f});
+  EXPECT_TRUE(polyscope::hasTextLabel("label A"));
+  EXPECT_EQ(polyscope::getTextLabel("label A"), label);
+  EXPECT_EQ(label->getText(), "hello");
+  EXPECT_EQ(label->getSize(), 2.f);
+  EXPECT_THROW(polyscope::addTextLabel("label A", "again", glm::vec2{0.f, 0.f}), std::runtime_error);
+
+  // without a name, a unique one is generated
+  polyscope::TextLabel* unnamed = polyscope::addTextLabel("line 1\nline 2", glm::vec2{.2f, .2f});
+  EXPECT_TRUE(polyscope::hasTextLabel(unnamed->name));
+
+  polyscope::show(3);
+
+  unnamed->remove();
+  polyscope::removeTextLabel("label A");
+  EXPECT_FALSE(polyscope::hasTextLabel("label A"));
+  EXPECT_THROW(polyscope::getTextLabel("label A"), std::runtime_error);
 }

@@ -11,6 +11,7 @@
 #include "imgui.h"
 #include "implot.h"
 
+#include "polyscope/annotation.h"
 #include "polyscope/context.h"
 #include "polyscope/group.h"
 #include "polyscope/internal.h"
@@ -19,6 +20,7 @@
 #include "polyscope/screenshot.h"
 #include "polyscope/slice_plane.h"
 #include "polyscope/structure.h"
+#include "polyscope/text_label.h"
 #include "polyscope/transformation_gizmo.h"
 #include "polyscope/utilities.h"
 #include "polyscope/weak_handle.h"
@@ -35,6 +37,7 @@ class Structure;
 class Group;
 class SlicePlane;
 class Widget;
+class Annotation;
 
 // Initialize polyscope, including windowing system and openGL. Should be called exactly once at the beginning of a
 // program. If initialization fails in any way, an exception will be thrown.
@@ -107,6 +110,9 @@ extern std::vector<std::unique_ptr<SlicePlane>>& slicePlanes;
 
 // list of all widgets in the scene (the memory is NOT owned here, they're just refs)
 extern std::vector<WeakHandle<Widget>>& widgets;
+
+// all annotations in the scene, by type name and then name (see annotation.h)
+extern std::map<std::string, std::map<std::string, std::unique_ptr<Annotation>>>& annotations;
 
 // a callback function used to render a "user" gui
 extern std::function<void()>& userCallback;

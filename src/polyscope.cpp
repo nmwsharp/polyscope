@@ -11,6 +11,7 @@
 #include "imgui.h"
 #include "implot.h"
 
+#include "polyscope/annotation.h"
 #include "polyscope/imgui_config.h"
 #include "polyscope/options.h"
 #include "polyscope/pick.h"
@@ -664,6 +665,7 @@ void renderScene() {
   callbacks.drawStructures = drawStructures;
   callbacks.drawStructuresDelayed = drawStructuresDelayed;
   callbacks.drawSlicePlanes = renderSlicePlanes;
+  callbacks.drawAnnotations = drawAnnotations;
   render::engine->renderScene(callbacks);
 }
 
@@ -1184,6 +1186,7 @@ bool isHeadless() {
 void removeEverything() {
   removeAllStructures();
   removeAllGroups();
+  removeAllAnnotations();
   removeAllSlicePlanes();
   removeAllTransformationGizmos();
   clearMessages();

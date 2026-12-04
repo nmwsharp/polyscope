@@ -169,6 +169,8 @@ SET(SRCS
   messages.cpp
   pick.cpp
   widget.cpp
+  annotation.cpp
+  text_label.cpp
 
   # Rendering stuff
   render/engine.cpp

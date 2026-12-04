@@ -1424,6 +1424,12 @@ void Engine::renderScene(const SceneDrawCallbacks& callbacks) {
       internal::renderPassIsRedraw = false; // reset to usual value
     }
 
+    // Annotations go on top of the final composited result
+    if (callbacks.drawAnnotations && sceneBufferFinal->bindForRendering()) {
+      setDepthMode(DepthMode::Disable);
+      callbacks.drawAnnotations();
+    }
+
   } else {
     // Normal case: single render pass into the full-window sceneBuffer, then one blit to sceneBufferFinal.
 
@@ -1461,6 +1467,13 @@ void Engine::renderScene(const SceneDrawCallbacks& callbacks) {
       }
 
       disableScissor();
+
+      // Annotations go on top of everything (sceneBuffer is still bound)
+      if (callbacks.drawAnnotations) {
+        setDepthMode(DepthMode::Disable);
+        callbacks.drawAnnotations();
+      }
+
       sceneBuffer->blitTo(sceneBufferFinal.get(), 0, 0);
     }
   }

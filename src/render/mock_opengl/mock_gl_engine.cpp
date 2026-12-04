@@ -1979,9 +1979,11 @@ void MockGLEngine::ImGuiNewFrame() {
   ImGuizmo::BeginFrame();
 }
 
+void MockGLEngine::ImGuiRenderDrawData(ImDrawData* drawData) { ImGui_ImplNullRender_RenderDrawData(drawData); }
+
 void MockGLEngine::ImGuiRender() {
   ImGui::Render();
-  ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+  ImGuiRenderDrawData(ImGui::GetDrawData());
   clearResourcesPreservedForImguiFrame();
 }
 
