@@ -1480,18 +1480,20 @@ void GLShaderProgram::assignBufferToVAO(GLShaderAttribute& a) {
 
     glEnableVertexAttribArray(a.location + iArrInd);
 
+    // (integer attributes must use the "I" variant of the pointer call, which passes the values to the shader as
+    // integers. The ordinary variant converts them to floats, which an integer shader input cannot read.)
     switch (a.type) {
     case RenderDataType::Float:
       glVertexAttribPointer(a.location + iArrInd, 1, GL_FLOAT, GL_FALSE, sizeof(float) * 1 * a.arrayCount,
                             reinterpret_cast<void*>(sizeof(float) * 1 * iArrInd));
       break;
     case RenderDataType::Int:
-      glVertexAttribPointer(a.location + iArrInd, 1, GL_INT, GL_FALSE, sizeof(int) * 1 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(int) * 1 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 1, GL_INT, sizeof(int) * 1 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(int) * 1 * iArrInd));
       break;
     case RenderDataType::UInt:
-      glVertexAttribPointer(a.location + iArrInd, 1, GL_UNSIGNED_INT, GL_FALSE, sizeof(uint32_t) * 1 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(uint32_t) * 1 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 1, GL_UNSIGNED_INT, sizeof(uint32_t) * 1 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(uint32_t) * 1 * iArrInd));
       break;
     case RenderDataType::Vector2Float:
       glVertexAttribPointer(a.location + iArrInd, 2, GL_FLOAT, GL_FALSE, sizeof(float) * 2 * a.arrayCount,
@@ -1506,28 +1508,28 @@ void GLShaderProgram::assignBufferToVAO(GLShaderAttribute& a) {
                             reinterpret_cast<void*>(sizeof(float) * 4 * iArrInd));
       break;
     case RenderDataType::Vector2Int:
-      glVertexAttribPointer(a.location + iArrInd, 2, GL_INT, GL_FALSE, sizeof(int32_t) * 2 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(int32_t) * 2 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 2, GL_INT, sizeof(int32_t) * 2 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(int32_t) * 2 * iArrInd));
       break;
     case RenderDataType::Vector3Int:
-      glVertexAttribPointer(a.location + iArrInd, 3, GL_INT, GL_FALSE, sizeof(int32_t) * 3 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(int32_t) * 3 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 3, GL_INT, sizeof(int32_t) * 3 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(int32_t) * 3 * iArrInd));
       break;
     case RenderDataType::Vector4Int:
-      glVertexAttribPointer(a.location + iArrInd, 4, GL_INT, GL_FALSE, sizeof(int32_t) * 4 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(int32_t) * 4 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 4, GL_INT, sizeof(int32_t) * 4 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(int32_t) * 4 * iArrInd));
       break;
     case RenderDataType::Vector2UInt:
-      glVertexAttribPointer(a.location + iArrInd, 2, GL_UNSIGNED_INT, GL_FALSE, sizeof(uint32_t) * 2 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(uint32_t) * 2 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 2, GL_UNSIGNED_INT, sizeof(uint32_t) * 2 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(uint32_t) * 2 * iArrInd));
       break;
     case RenderDataType::Vector3UInt:
-      glVertexAttribPointer(a.location + iArrInd, 3, GL_UNSIGNED_INT, GL_FALSE, sizeof(uint32_t) * 3 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(uint32_t) * 3 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 3, GL_UNSIGNED_INT, sizeof(uint32_t) * 3 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(uint32_t) * 3 * iArrInd));
       break;
     case RenderDataType::Vector4UInt:
-      glVertexAttribPointer(a.location + iArrInd, 4, GL_UNSIGNED_INT, GL_FALSE, sizeof(uint32_t) * 4 * a.arrayCount,
-                            reinterpret_cast<void*>(sizeof(uint32_t) * 4 * iArrInd));
+      glVertexAttribIPointer(a.location + iArrInd, 4, GL_UNSIGNED_INT, sizeof(uint32_t) * 4 * a.arrayCount,
+                             reinterpret_cast<void*>(sizeof(uint32_t) * 4 * iArrInd));
       break;
     default:
       throw std::invalid_argument("Unrecognized GLShaderAttribute type");
