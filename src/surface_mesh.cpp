@@ -1078,8 +1078,7 @@ std::vector<std::string> SurfaceMesh::addSurfaceMeshRules(std::vector<std::strin
       }
 
       if (shadeStyle.get() == MeshShadeStyle::TriFlat) {
-        initRules.push_back("COMPUTE_SHADE_NORMAL_FROM_POSITION");
-        initRules.push_back("PROJ_AND_INV_PROJ_MAT");
+        initRules.push_back("MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS");
       }
 
       if (backFacePolicy.get() == BackFacePolicy::Different) {
@@ -1120,12 +1119,6 @@ void SurfaceMesh::setSurfaceMeshUniforms(render::ShaderProgram& p) {
   }
   if (backFacePolicy.get() == BackFacePolicy::Custom) {
     p.setUniform("u_backfaceColor", getBackFaceColor());
-  }
-  if (shadeStyle.get() == MeshShadeStyle::TriFlat) {
-    glm::mat4 P = view::getCameraPerspectiveMatrix();
-    glm::mat4 Pinv = glm::inverse(P);
-    p.setUniform("u_invProjMatrix", glm::value_ptr(Pinv));
-    p.setUniform("u_viewport", render::engine->getCurrentViewport());
   }
   p.setDrawCount(nFacesTriangulation() * 3);
 }
