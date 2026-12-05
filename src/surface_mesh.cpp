@@ -196,7 +196,9 @@ void SurfaceMesh::computeTriangleAllEdgeInds() {
 
   triangleVertexInds.ensureHostBufferPopulated();
   triangleAllEdgeInds.resize(3 * 3 * nFacesTriangulation());
-  halfedgeEdgeCorrespondence.resize(nHalfedges());
+  halfedgeEdgeCorrespondence.assign(halfedgeDataSize, std::numeric_limits<uint32_t>::max());
+
+  bool haveCustomHalfedgeIndex = !halfedgePerm.empty();
 
   // used to loop over edges
   std::unordered_map<std::pair<size_t, size_t>, size_t, polyscope::hash_combine::hash<std::pair<size_t, size_t>>>
@@ -241,7 +243,9 @@ void SurfaceMesh::computeTriangleAllEdgeInds() {
         thisEdgeInd = seenEdgeInds[key];
       }
 
-      halfedgeEdgeCorrespondence[start + j] = thisEdgeInd;
+      size_t he = start + j;
+      if (haveCustomHalfedgeIndex) he = halfedgePerm[he];
+      halfedgeEdgeCorrespondence[he] = thisEdgeInd;
       thisTriInds[j] = thisEdgeInd;
     }
 
@@ -1156,7 +1160,8 @@ void SurfaceMesh::buildPickUI(const PickResult& rawResult) {
     if (edgesHaveBeenUsed) {
       // do the edge one too (see note in pick buffer filler)
       uint32_t halfedgeInd = result.index;
-      if (halfedgeInd >= halfedgeEdgeCorrespondence.size()) {
+      if (halfedgeInd >= halfedgeEdgeCorrespondence.size() ||
+          halfedgeEdgeCorrespondence[halfedgeInd] == std::numeric_limits<uint32_t>::max()) {
         exception("problem with halfedge edge indices");
       }
       uint32_t edgeInd = halfedgeEdgeCorrespondence[halfedgeInd];
