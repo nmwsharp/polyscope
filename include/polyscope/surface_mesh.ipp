@@ -164,6 +164,8 @@ void SurfaceMesh::setHalfedgePermutation(const T& perm, size_t expectedSize) {
     }
   }
 
+  // Recompute edge indices / halfedgeEdgeCorrespondence if already populated (e.g. setEdgePermutation called first)
+  triangleAllEdgeInds.recomputeIfPopulated();
   markHalfedgesAsUsed();
 }
 
