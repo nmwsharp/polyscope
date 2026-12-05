@@ -358,10 +358,18 @@ private:
   void countEdges();
 
   // Picking-related
-  // Order of indexing: vertexPositions, faces, edges, halfedges
-  // Within each set, uses the implicit ordering from the mesh data structure
-  // These starts are LOCAL indices, indexing elements only with the mesh
-  size_t facePickIndStart, edgePickIndStart, halfedgePickIndStart, cornerPickIndStart;
+  // This is a flat layout of first all vertices, then all faces, etc into a 
+  // single shared index space for picking.
+  // Order of indexing: vertices, faces, edges, halfedges, corners
+  // Within each set, uses either the mesh's implicit ordering, or the
+  // permuted ordering if a permutation has been set. Note that when a custom permutation
+  // is used, the length of each subrange may be greater than the number of elements.
+  // These starts are LOCAL indices, indexing elements only within the mesh
+  size_t facePickIndStart = 0;
+  size_t edgePickIndStart = 0;
+  size_t halfedgePickIndStart = 0;
+  size_t cornerPickIndStart = 0;
+  size_t cornerPickIndEnd = 0;
   void buildVertexInfoGui(const SurfaceMeshPickResult& result);
   void buildFaceInfoGui(const SurfaceMeshPickResult& result);
   void buildEdgeInfoGui(const SurfaceMeshPickResult& result);
