@@ -185,6 +185,27 @@ void SurfaceMesh::computeConnectivityData() {
 // =====    Lazily-Populated Connectivity   ========
 // =================================================
 
+bool SurfaceMesh::resolvePermutationDataSize(const std::vector<size_t>& perm, size_t expectedSize,
+                                             const std::string& elemName, size_t& dataSizeOut) {
+  size_t newDataSize = expectedSize;
+  if (newDataSize == 0) {
+    // Find max element to set the data size
+    for (size_t i : perm) {
+      newDataSize = std::max(newDataSize, i + 1);
+    }
+  } else {
+    for (size_t i : perm) {
+      if (i >= newDataSize) {
+        exception("SurfaceMesh " + name + " " + elemName + " permutation contains index " + std::to_string(i) +
+                  " which is out of bounds for expectedSize " + std::to_string(newDataSize));
+        return false;
+      }
+    }
+  }
+  dataSizeOut = newDataSize;
+  return true;
+}
+
 void SurfaceMesh::computeTriangleAllEdgeInds() {
 
   // WARNING: logic duplicated in countEdges()

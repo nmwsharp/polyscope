@@ -126,18 +126,17 @@ void SurfaceMesh::setEdgePermutation(const T& perm, size_t expectedSize) {
   }
 
   validateSize(perm, nEdges(), "edge permutation for " + name);
-  edgePerm = standardizeArray<size_t, T>(perm);
+  std::vector<size_t> newPerm = standardizeArray<size_t, T>(perm);
 
-  edgeDataSize = expectedSize;
-  if (edgeDataSize == 0) {
-    // Find max element to set the data size
-    for (size_t i : edgePerm) {
-      edgeDataSize = std::max(edgeDataSize, i + 1);
-    }
-  }
+  size_t newDataSize = 0;
+  if (!resolvePermutationDataSize(newPerm, expectedSize, "edge", newDataSize)) return;
+
+  edgePerm = std::move(newPerm);
+  edgeDataSize = newDataSize;
 
   // now that we have edge indexing, enable edge-related stuff
   markEdgesAsUsed();
+  pickProgram.reset();
 }
 
 template <class T>
@@ -154,19 +153,18 @@ void SurfaceMesh::setHalfedgePermutation(const T& perm, size_t expectedSize) {
   }
 
   validateSize(perm, nHalfedges(), "halfedge permutation for " + name);
-  halfedgePerm = standardizeArray<size_t, T>(perm);
+  std::vector<size_t> newPerm = standardizeArray<size_t, T>(perm);
 
-  halfedgeDataSize = expectedSize;
-  if (halfedgeDataSize == 0) {
-    // Find max element to set the data size
-    for (size_t i : halfedgePerm) {
-      halfedgeDataSize = std::max(halfedgeDataSize, i + 1);
-    }
-  }
+  size_t newDataSize = 0;
+  if (!resolvePermutationDataSize(newPerm, expectedSize, "halfedge", newDataSize)) return;
+
+  halfedgePerm = std::move(newPerm);
+  halfedgeDataSize = newDataSize;
 
   // Recompute edge indices / halfedgeEdgeCorrespondence if already populated (e.g. setEdgePermutation called first)
   triangleAllEdgeInds.recomputeIfPopulated();
   markHalfedgesAsUsed();
+  pickProgram.reset();
 }
 
 template <class T>
@@ -183,17 +181,16 @@ void SurfaceMesh::setCornerPermutation(const T& perm, size_t expectedSize) {
   }
 
   validateSize(perm, nCorners(), "corner permutation for " + name);
-  cornerPerm = standardizeArray<size_t, T>(perm);
+  std::vector<size_t> newPerm = standardizeArray<size_t, T>(perm);
 
-  cornerDataSize = expectedSize;
-  if (cornerDataSize == 0) {
-    // Find max element to set the data size
-    for (size_t i : cornerPerm) {
-      cornerDataSize = std::max(cornerDataSize, i + 1);
-    }
-  }
+  size_t newDataSize = 0;
+  if (!resolvePermutationDataSize(newPerm, expectedSize, "corner", newDataSize)) return;
+
+  cornerPerm = std::move(newPerm);
+  cornerDataSize = newDataSize;
 
   markCornersAsUsed();
+  pickProgram.reset();
 }
 
 
