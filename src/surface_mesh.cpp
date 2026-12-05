@@ -947,18 +947,22 @@ void SurfaceMesh::setMeshPickAttributes(render::ShaderProgram& p) {
   if (halfedgesHaveBeenUsed) triangleAllHalfedgeInds.ensureHostBufferPopulated();
   if (cornersHaveBeenUsed) triangleCornerInds.ensureHostBufferPopulated();
 
-  // nEdges() requires computing number of edges, which is expensive and might not even be implemented for polygonal
-  // meshes. This way we only call it if actually needed, and use 0 otherwise.
-  size_t nEdgesSafe = edgesHaveBeenUsed ? nEdges() : 0;
+  // Pick buffers store permuted indices from the triangle*Inds buffers directly, which range in [0, *DataSize)
+  // rather than [0, n*()) (e.g., on meshes with boundary where user halfedge/corner index spaces include exterior
+  // elements). Only allocate ranges for element types that are in use.
+  size_t nEdgesPick = edgesHaveBeenUsed ? edgeDataSize : 0;
+  size_t nHalfedgesPick = halfedgesHaveBeenUsed ? halfedgeDataSize : 0;
+  size_t nCornersPick = cornersHaveBeenUsed ? cornerDataSize : 0;
 
   // Get element indices
-  size_t totalPickElements = nVertices() + nFaces() + nEdgesSafe + nHalfedges() + nCorners();
+  size_t totalPickElements = nVertices() + nFaces() + nEdgesPick + nHalfedgesPick + nCornersPick;
 
   // In "local" indices, indexing elements only within this mesh, used for reading later
   facePickIndStart = nVertices();
   edgePickIndStart = facePickIndStart + nFaces();
-  halfedgePickIndStart = edgePickIndStart + nEdgesSafe;
-  cornerPickIndStart = halfedgePickIndStart + nHalfedges();
+  halfedgePickIndStart = edgePickIndStart + nEdgesPick;
+  cornerPickIndStart = halfedgePickIndStart + nHalfedgesPick;
+  cornerPickIndEnd = cornerPickIndStart + nCornersPick;
 
   // In "global" indices, indexing all elements in the scene, used to fill buffers for drawing here
   size_t pickStart = pick::requestPickBufferRange(this, totalPickElements);
@@ -1595,12 +1599,12 @@ SurfaceMeshPickResult SurfaceMesh::interpretPickResult(const PickResult& rawResu
     result.elementType = MeshElement::HALFEDGE;
     result.index = rawResult.localIndex - halfedgePickIndStart;
 
-  } else if (rawResult.localIndex < cornerPickIndStart + nCorners()) {
+  } else if (rawResult.localIndex < cornerPickIndEnd) {
     // Corner pick
     result.elementType = MeshElement::CORNER;
     result.index = rawResult.localIndex - cornerPickIndStart;
   } else {
-    exception("Bad pick index in curve network");
+    exception("Bad pick index in surface mesh");
   }
 
   return result;
