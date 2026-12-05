@@ -3,6 +3,7 @@
 #include "polyscope/curve_network.h"
 
 #include "polyscope/elementary_geometry.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/pick.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
@@ -496,7 +497,36 @@ void CurveNetwork::buildCustomUI() {
   ImGui::PopItemWidth();
 }
 
+IndexLabelQuantity* CurveNetwork::addNodeIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, nodePositions);
+
+  // float above the nodes and edges, whose radius is a fixed size in the scene (so no need for the label-relative
+  // offset)
+  q->setDepthOffset(absoluteValue(1.5f * getRadius()));
+  q->setLabelDepthOffset(0.f);
+  q->setEnabled(true);
+  return q;
+}
+
+IndexLabelQuantity* CurveNetwork::addEdgeIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, edgeCenters);
+  q->setColor(altIndexLabelColor());
+
+  // float above the nodes and edges, whose radius is a fixed size in the scene (so no need for the label-relative
+  // offset)
+  q->setDepthOffset(absoluteValue(1.5f * getRadius()));
+  q->setLabelDepthOffset(0.f);
+  q->setEnabled(true);
+  return q;
+}
+
 void CurveNetwork::buildCustomOptionsUI() {
+  if (ImGui::BeginMenu("Index Labels")) {
+    buildIndexLabelsMenuItem(*this, "Nodes", "node index labels", [&]() { addNodeIndexLabels(); });
+    buildIndexLabelsMenuItem(*this, "Edges", "edge index labels", [&]() { addEdgeIndexLabels(); });
+    ImGui::EndMenu();
+  }
+
 
   if (ImGui::BeginMenu("Node Variable Radius")) {
 

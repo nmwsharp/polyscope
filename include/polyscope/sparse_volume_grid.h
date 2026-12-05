@@ -3,6 +3,7 @@
 #pragma once
 
 #include "polyscope/color_management.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
 #include "polyscope/standardize_data_array.h"
@@ -159,6 +160,13 @@ public:
   // Color used for wireframe rendering
   SparseVolumeGrid* setWireframeColor(glm::vec3 val);
   glm::vec3 getWireframeColor();
+
+  // == Additional visualization utilities
+
+  // Label every cell with its index (its position in the list of cells which defines the grid), at the cell centers, as
+  // a floating integer label quantity attached to this grid. (This is also available in the "Index Labels" menu in the
+  // grid's UI.)
+  IndexLabelQuantity* addCellIndexLabels(std::string name = "cell index labels");
 
 private:
   // Field data

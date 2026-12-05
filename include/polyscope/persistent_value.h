@@ -128,6 +128,10 @@ protected:
   bool holdsDefaultValue_ = true;
 };
 
+// TODO: there is no way to clear the persistent caches, to get a clean state. We don't do so on shutdown(). In theory
+// we should also do this between unit tests, because currently the tests can influence each other via persistent
+// caches.
+
 // clang-format off
 namespace detail {
 

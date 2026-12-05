@@ -2,7 +2,12 @@
 
 #include "polyscope_test.h"
 
+#include "polyscope/curve_network.h"
 #include "polyscope/floating_quantities.h"
+#include "polyscope/simple_triangle_mesh.h"
+#include "polyscope/sparse_volume_grid.h"
+#include "polyscope/surface_mesh.h"
+#include "polyscope/volume_mesh.h"
 
 // ============================================================
 // =============== Floating image
@@ -333,4 +338,74 @@ TEST_F(PolyscopeTest, ImplicitSurfaceRenderImageQuantityTest) {
 
   polyscope::removeAllStructures();
   polyscope::options::warnForInvalidValues = true;
+}
+
+
+// ============================================================
+// =============== Integer labels
+// ============================================================
+
+TEST_F(PolyscopeTest, IntegerLabelTest) {
+  std::vector<glm::vec3> positions = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
+  std::vector<int> values = {7, -42, 2147483647};
+
+  // labels with explicit positions and values
+  polyscope::IntegerLabelQuantity* labels = polyscope::addIntegerLabelQuantity("labels", positions, values);
+  labels->setEnabled(true);
+  labels->setColor({1.f, 0.f, 0.f})->setBackgroundColor({0.f, 0.f, 0.f, .5f})->setSize(2.f);
+  polyscope::show(3);
+  EXPECT_THROW(polyscope::addIntegerLabelQuantity("bad labels", positions, std::vector<int>{1, 2}), std::runtime_error);
+
+  // index labels, which share the point positions and follow updates to them
+  polyscope::PointCloud* psCloud = registerPointCloud();
+  psCloud->addIndexLabels();
+  psCloud->updatePointPositions(std::vector<glm::vec3>(psCloud->nPoints(), glm::vec3{.1f, .2f, .3f}));
+  polyscope::show(3);
+
+  // labels and slice planes together (with each kind of transparency)
+  polyscope::addSceneSlicePlane(true);
+  polyscope::show(3);
+  polyscope::options::transparencyMode = polyscope::TransparencyMode::Pretty;
+  polyscope::show(3);
+  polyscope::options::transparencyMode = polyscope::TransparencyMode::None;
+  polyscope::removeLastSceneSlicePlane();
+
+  polyscope::removeAllStructures();
+}
+
+
+TEST_F(PolyscopeTest, IndexLabelsOnStructuresTest) {
+
+  // (a unique name, since settings like visibility are remembered by name, and other tests might have changed them)
+  polyscope::SurfaceMesh* psMesh = registerTriangleMesh("index labels test mesh");
+  psMesh->addVertexIndexLabels();
+  polyscope::IndexLabelQuantity* faceLabels = psMesh->addFaceIndexLabels();
+
+  registerSimpleTriangleMesh()->addVertexIndexLabels();
+
+  polyscope::CurveNetwork* psCurve = registerCurveNetwork();
+  psCurve->addNodeIndexLabels();
+  psCurve->addEdgeIndexLabels();
+
+  std::vector<glm::vec3> volumeVerts;
+  std::vector<std::array<int, 8>> volumeCells;
+  std::tie(volumeVerts, volumeCells) = getVolumeMeshData();
+  polyscope::VolumeMesh* psVolumeMesh = polyscope::registerVolumeMesh("test volume mesh", volumeVerts, volumeCells);
+  psVolumeMesh->addVertexIndexLabels();
+  psVolumeMesh->addCellIndexLabels();
+
+  std::vector<glm::ivec3> gridCells = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}};
+  polyscope::registerSparseVolumeGrid("test sparse grid", glm::vec3{0.f, 0.f, 0.f}, glm::vec3{1.f, 1.f, 1.f}, gridCells)
+      ->addCellIndexLabels();
+
+  polyscope::show(3);
+  EXPECT_EQ(faceLabels->positions.size(), psMesh->nFaces()); // (face centers are lazily computed, populated by drawing)
+
+  // removing labels needs a redraw to take effect
+  polyscope::show(3);
+  ASSERT_FALSE(polyscope::redrawRequested()); // (nothing is pending, so the check below is meaningful)
+  psMesh->removeQuantity("face index labels");
+  EXPECT_TRUE(polyscope::redrawRequested());
+
+  polyscope::removeAllStructures();
 }

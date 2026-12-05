@@ -4,6 +4,7 @@
 
 #include "polyscope/color_management.h"
 #include "polyscope/combining_hash_functions.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/pick.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
@@ -789,7 +790,8 @@ void VolumeMesh::setVolumeMeshUniforms(render::ShaderProgram& p) {
 
 void VolumeMesh::fillGeometryBuffers(render::ShaderProgram& p) {
 
-  p.setAttribute("a_vertexPositions", vertexPositions.getIndexedRenderAttributeBuffer(triangleVertexInds), &vertexPositions);
+  p.setAttribute("a_vertexPositions", vertexPositions.getIndexedRenderAttributeBuffer(triangleVertexInds),
+                 &vertexPositions);
 
   p.setAttribute("a_vertexNormals", faceNormals.getIndexedRenderAttributeBuffer(triangleFaceInds), &faceNormals);
 
@@ -873,8 +875,7 @@ void VolumeMesh::computeConnectivityData() {
         baryCoord.setHostValue(3 * iData + 2, glm::vec3{0., 0., 1.});
 
         // Mark edges as real or not
-        glm::vec3 eReal{faceRealEdges[f][j][0] ? 1.0f : 0.0f,
-                        faceRealEdges[f][j][1] ? 1.0f : 0.0f,
+        glm::vec3 eReal{faceRealEdges[f][j][0] ? 1.0f : 0.0f, faceRealEdges[f][j][1] ? 1.0f : 0.0f,
                         faceRealEdges[f][j][2] ? 1.0f : 0.0f};
         for (int k = 0; k < 3; k++) {
           edgeIsReal.setHostValue(3 * iData + k, eReal);
@@ -1144,7 +1145,46 @@ void VolumeMesh::buildCustomUI() {
   }
 }
 
+IndexLabelQuantity* VolumeMesh::addVertexIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, vertexPositions);
+  q->setEnabled(true);
+  return q;
+}
+
+IndexLabelQuantity* VolumeMesh::addCellIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, cellCenters);
+  q->setColor(altIndexLabelColor());
+
+  // The cell centers are inside the cells, so float the labels up out of them, by the typical distance from a cell's
+  // center to its corners (which is about as far as the surface of a cell can be along a line of sight)
+  // This is an imperfect heurstic, sometimes the labels will be trapped in large cells, or floating in front of tiny
+  // ones, but it's hard to do anything better.
+  vertexPositions.ensureHostBufferPopulated();
+  cellCenters.ensureHostBufferPopulated();
+  double radiusSum = 0.;
+  for (size_t iC = 0; iC < nCells(); iC++) {
+    glm::vec3 center = cellCenters.getHostValue(iC);
+    float maxDist = 0.f;
+    for (uint32_t iV : cells[iC]) {
+      if (iV < INVALID_IND_32) maxDist = std::max(maxDist, glm::length(vertexPositions.getHostValue(iV) - center));
+    }
+    radiusSum += maxDist;
+  }
+  if (nCells() > 0) {
+    q->setDepthOffset(absoluteValue(static_cast<float>(radiusSum / nCells())));
+    q->setLabelDepthOffset(0.f);
+  }
+  q->setEnabled(true);
+  return q;
+}
+
 void VolumeMesh::buildCustomOptionsUI() {
+  if (ImGui::BeginMenu("Index Labels")) {
+    buildIndexLabelsMenuItem(*this, "Vertices", "vertex index labels", [&]() { addVertexIndexLabels(); });
+    buildIndexLabelsMenuItem(*this, "Cells", "cell index labels", [&]() { addCellIndexLabels(); });
+    ImGui::EndMenu();
+  }
+
   if (render::buildMaterialOptionsGui(material.get())) {
     material.manuallyChanged();
     setMaterial(material.get()); // trigger the other updates that happen on set()

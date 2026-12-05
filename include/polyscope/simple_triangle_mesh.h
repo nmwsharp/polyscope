@@ -3,6 +3,7 @@
 #pragma once
 
 #include "polyscope/color_management.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/persistent_value.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
@@ -133,6 +134,13 @@ public:
   // Selection mode (controls vertex vs face pick threshold)
   SimpleTriangleMesh* setSelectionMode(MeshSelectionMode newMode);
   MeshSelectionMode getSelectionMode();
+
+  // == Additional visualization utilities
+
+  // Label every vertex with its index, as a floating integer label quantity attached to this mesh. The labels share
+  // the vertex positions, so they follow any updates. (This is also available in the "Index Labels" menu in the mesh's
+  // UI.)
+  IndexLabelQuantity* addVertexIndexLabels(std::string name = "vertex index labels");
 
   // Rendering helpers used by quantities
   void setSimpleTriangleMeshUniforms(render::ShaderProgram& p, bool withSurfaceShade = true);

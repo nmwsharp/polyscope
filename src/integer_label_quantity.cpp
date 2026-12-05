@@ -12,8 +12,10 @@
 
 namespace polyscope {
 
-IntegerLabelQuantityBase::IntegerLabelQuantityBase(std::string name, Structure& parentStructure)
-    : FloatingQuantity(name, parentStructure), color(uniquePrefix() + "color", glm::vec3(1.f, 1.f, 1.f)),
+IntegerLabelQuantityBase::IntegerLabelQuantityBase(std::string name, Structure& parentStructure,
+                                                   render::ManagedBuffer<glm::vec3>& positions_)
+    : FloatingQuantity(name, parentStructure), positions(positions_),
+      color(uniquePrefix() + "color", glm::vec3(1.f, 1.f, 1.f)),
       backgroundColor(uniquePrefix() + "backgroundColor", glm::vec3(.1f, .1f, .1f)),
       backgroundAlpha(uniquePrefix() + "backgroundAlpha", .5f), size(uniquePrefix() + "size", 1.f),
       depthOffset(uniquePrefix() + "depthOffset", absoluteValue(0.f)),
@@ -42,8 +44,10 @@ void IntegerLabelQuantityBase::ensureProgramPrepared() {
 
 // Drawn in the delayed phase, so labels are tested against the final depth of all the opaque scene geometry
 void IntegerLabelQuantityBase::drawDelayed() {
-  if (!isEnabled() || nLabels() == 0) return;
+  if (!isEnabled()) return;
 
+  // (preparing the program is what populates lazily computed buffers, like face centers, so only then is the count
+  // known)
   ensureProgramPrepared();
 
   parent.setStructureUniforms(*program);
@@ -67,7 +71,7 @@ void IntegerLabelQuantityBase::drawDelayed() {
   program->setUniform("u_sdfPixelScale",
                       2.f * render::DIGIT_ATLAS_SDF_SPREAD * glyphHeight / render::DIGIT_ATLAS_CELL_HEIGHT);
 
-  program->setDrawCount(nLabels());
+  program->setDrawCount(positions.size());
   program->draw();
 }
 
@@ -133,8 +137,8 @@ float IntegerLabelQuantityBase::getLabelDepthOffset() { return labelDepthOffset.
 
 IntegerLabelQuantity::IntegerLabelQuantity(std::string name, Structure& parentStructure,
                                            std::vector<glm::vec3> positions_, std::vector<int32_t> values_)
-    : IntegerLabelQuantityBase(name, parentStructure),
-      positions(this, uniquePrefix() + "positions", std::move(positions_)),
+    : IntegerLabelQuantityBase(name, parentStructure, ownedPositions),
+      ownedPositions(this, uniquePrefix() + "positions", std::move(positions_)),
       values(this, uniquePrefix() + "values", std::move(values_)) {}
 
 size_t IntegerLabelQuantity::nLabels() { return positions.size(); }
@@ -151,12 +155,41 @@ std::string IntegerLabelQuantity::getValueRuleName() { return "INTEGER_LABEL_VAL
 
 IndexLabelQuantity::IndexLabelQuantity(std::string name, Structure& parentStructure,
                                        render::ManagedBuffer<glm::vec3>& sharedPositions)
-    : IntegerLabelQuantityBase(name, parentStructure), positions(sharedPositions) {}
-
-size_t IndexLabelQuantity::nLabels() { return positions.size(); }
+    : IntegerLabelQuantityBase(name, parentStructure, sharedPositions) {}
 
 void IndexLabelQuantity::setDataAttributes(render::ShaderProgram& p) { p.setAttribute("a_position", positions); }
 
 std::string IndexLabelQuantity::getValueRuleName() { return "INTEGER_LABEL_VALUE_FROM_VERTEX_ID"; }
+
+
+// === Menu helper
+
+void buildIndexLabelsMenuItem(Structure& structure, std::string itemName, std::string quantityName,
+                              std::function<void()> addLabels) {
+
+  // TODO: This finds the labels by their name, so it relies on that matching the name used by the add...IndexLabels()
+  // helpers. It would be cleaner for each structure to track its labels with a WeakHandle member instead, but
+  // quantities are not WeakReferrable. Clean this up if they ever are.
+  FloatingQuantity* existing = structure.getFloatingQuantity(quantityName);
+  if (existing != nullptr && dynamic_cast<IndexLabelQuantity*>(existing) == nullptr) {
+    // some other kind of quantity has this name, so show the item disabled rather than risk replacing it
+    ImGui::BeginDisabled();
+    ImGui::MenuItem(itemName.c_str(), nullptr, false);
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+      ImGui::SetTooltip("Unavailable: the structure already has a quantity named '%s'", quantityName.c_str());
+    }
+    return;
+  }
+
+  bool labelsExist = (existing != nullptr);
+  if (ImGui::MenuItem(itemName.c_str(), nullptr, labelsExist)) {
+    if (labelsExist) {
+      structure.removeQuantity(quantityName);
+    } else {
+      addLabels();
+    }
+  }
+}
 
 } // namespace polyscope

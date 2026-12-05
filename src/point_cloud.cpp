@@ -2,11 +2,13 @@
 
 #include "polyscope/point_cloud.h"
 
+
 #include "polyscope/file_helpers.h"
 #include "polyscope/pick.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
 
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/point_cloud_color_quantity.h"
 #include "polyscope/point_cloud_scalar_quantity.h"
 #include "polyscope/point_cloud_vector_quantity.h"
@@ -224,6 +226,15 @@ size_t PointCloud::nPoints() { return points.size(); }
 
 glm::vec3 PointCloud::getPointPosition(size_t iPt) { return points.getValue(iPt); }
 
+IndexLabelQuantity* PointCloud::addIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, points);
+  // float above the spheres, whose radius is a fixed size in the scene (so no need for the label-relative offset)
+  q->setDepthOffset(absoluteValue(1.5f * pointRadius.get().asAbsolute()));
+  q->setLabelDepthOffset(0.f);
+  q->setEnabled(true);
+  return q;
+}
+
 
 PointCloudPickResult PointCloud::interpretPickResult(const PickResult& rawResult) {
   if (rawResult.structure != this) {
@@ -321,6 +332,11 @@ void PointCloud::buildCustomUI() {
 }
 
 void PointCloud::buildCustomOptionsUI() {
+  if (ImGui::BeginMenu("Index Labels")) {
+    buildIndexLabelsMenuItem(*this, "Points", "index labels", [&]() { addIndexLabels(); });
+    ImGui::EndMenu();
+  }
+
   if (render::buildMaterialOptionsGui(material.get())) {
     material.manuallyChanged();
     setMaterial(material.get()); // trigger the other updates that happen on set()

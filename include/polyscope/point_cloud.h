@@ -4,6 +4,7 @@
 
 #include "polyscope/affine_remapper.h"
 #include "polyscope/color_management.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/persistent_value.h"
 #include "polyscope/pick.h"
 #include "polyscope/polyscope.h"
@@ -143,6 +144,13 @@ public:
   // Material
   PointCloud* setMaterial(std::string name);
   std::string getMaterial();
+
+  // == Additional visualization utilities
+
+  // Label every point with its index, as an (enabled) floating integer label quantity attached to this point cloud. The
+  // labels share the point positions, so they follow any updates to them. (This is also available as an option in the
+  // point cloud's UI menu.)
+  IndexLabelQuantity* addIndexLabels(std::string name = "index labels");
 
   // Rendering helpers used by quantities
   void setPointCloudUniforms(render::ShaderProgram& p);

@@ -4,6 +4,7 @@
 
 #include "polyscope/affine_remapper.h"
 #include "polyscope/color_management.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/render/engine.h"
 #include "polyscope/standardize_data_array.h"
 #include "polyscope/structure.h"
@@ -168,6 +169,14 @@ public:
 
   VolumeMeshVertexScalarQuantity* getLevelSetQuantity();
   void setLevelSetQuantity(VolumeMeshVertexScalarQuantity* _levelSet);
+
+  // == Additional visualization utilities
+
+  // Label every vertex (or cell) with its index, as a floating integer label quantity attached to this mesh. The labels
+  // share the vertex positions (or cell centers), so they follow any updates. (These are also available in the "Index
+  // Labels" menu in the mesh's UI.)
+  IndexLabelQuantity* addVertexIndexLabels(std::string name = "vertex index labels");
+  IndexLabelQuantity* addCellIndexLabels(std::string name = "cell index labels"); // at the cell centers
 
   // Rendering helpers used by quantities
   void setVolumeMeshUniforms(render::ShaderProgram& p);
