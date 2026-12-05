@@ -438,6 +438,35 @@ const ShaderReplacementRule COMPUTE_SHADE_NORMAL_FROM_POSITION (
     /* textures */ {}
 );
 
+// Flat-shading normal from the screen-space derivatives of the interpolated view-space position, for mesh programs
+// without a normal attribute. Requires u_modelView and a_vertexPositions in the vertex shader.
+//
+// The view-space position is propagated from the vertex shader, rather than reconstructed from gl_FragCoord via the
+// inverse projection. The reconstruction loses precision far from the camera, which gives noisy normals and aliasing
+// patterns.
+//
+// output: vec3 shadeNormal
+const ShaderReplacementRule MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS(
+    /* rule name */ "MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS",
+    { /* replacement sources */
+      {"VERT_DECLARATIONS", R"(
+          out vec3 a_viewPosToFrag;
+        )"},
+      {"VERT_ASSIGNMENTS", R"(
+          a_viewPosToFrag = (u_modelView * vec4(a_vertexPositions, 1.)).xyz;
+        )"},
+      {"FRAG_DECLARATIONS", R"(
+          in vec3 a_viewPosToFrag;
+        )"},
+      {"GENERATE_SHADE_VALUE", R"(
+          shadeNormal = normalize(cross(dFdx(a_viewPosToFrag), dFdy(a_viewPosToFrag)));
+        )"},
+    },
+    /* uniforms */ {},
+    /* attributes */ {},
+    /* textures */ {}
+);
+
 const ShaderReplacementRule PREMULTIPLY_LIT_COLOR(
     /* rule name */ "PREMULTIPLY_LIT_COLOR",
     { /* replacement sources */

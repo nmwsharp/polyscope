@@ -124,11 +124,6 @@ void VolumeGridNodeScalarQuantity::draw() {
     render::engine->setMaterialUniforms(*isosurfaceProgram, parent.getMaterial());
     isosurfaceProgram->setUniform("u_baseColor", getIsosurfaceColor());
 
-    glm::mat4 P = view::getCameraPerspectiveMatrix();
-    glm::mat4 Pinv = glm::inverse(P);
-    isosurfaceProgram->setUniform("u_invProjMatrix", glm::value_ptr(Pinv));
-    isosurfaceProgram->setUniform("u_viewport", render::engine->getCurrentViewport());
-
     render::engine->setBackfaceCull(false);
     isosurfaceProgram->draw();
   }
@@ -176,8 +171,7 @@ void VolumeGridNodeScalarQuantity::createIsosurfaceProgram() {
     p = glm::vec3{p.z, p.y, p.x} * scale + parent.getBoundMin();
   }
 
-  std::vector<std::string> isoProgramRules{"SHADE_BASECOLOR", "PROJ_AND_INV_PROJ_MAT",
-                                           "COMPUTE_SHADE_NORMAL_FROM_POSITION"};
+  std::vector<std::string> isoProgramRules{"SHADE_BASECOLOR", "MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS"};
   if (getSlicePlanesAffectIsosurface() && render::engine->slicePlanesEnabled()) {
     isoProgramRules.push_back("GENERATE_VIEW_POS");
     isoProgramRules.push_back("CULL_POS_FROM_VIEW");
