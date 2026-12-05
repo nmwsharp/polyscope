@@ -109,7 +109,6 @@ CurveNetwork* SurfaceParameterizationQuantity::createCurveNetworkFromSeams(std::
   }
 
   // Populate data on the host
-  parent.triangleCornerInds.ensureHostBufferPopulated();
   parent.triangleVertexInds.ensureHostBufferPopulated();
   parent.edgeIsReal.ensureHostBufferPopulated();
   parent.vertexPositions.ensureHostBufferPopulated();
@@ -133,9 +132,6 @@ CurveNetwork* SurfaceParameterizationQuantity::createCurveNetworkFromSeams(std::
   std::set<std::pair<int32_t, int32_t>> seamEdges;
 
   // loop over all edges
-  parent.edgeIsReal.ensureHostBufferPopulated();
-  parent.triangleVertexInds.ensureHostBufferPopulated();
-  parent.triangleCornerInds.ensureHostBufferPopulated();
   for(size_t iT = 0; iT <  parent.nFacesTriangulation(); iT++) {
     for(size_t k = 0; k < 3; k++) {
       if(parent.edgeIsReal.getHostValue(3*iT)[k] == 0.) continue; // skip internal tesselation edges
@@ -143,10 +139,8 @@ CurveNetwork* SurfaceParameterizationQuantity::createCurveNetworkFromSeams(std::
       // gather data for the edge
       int32_t iV_tail = parent.triangleVertexInds.getHostValue(3*iT + (k+0)%3);
       int32_t iV_tip = parent.triangleVertexInds.getHostValue(3*iT + (k+1)%3);
-      int32_t iC_tail = parent.triangleCornerInds.getHostValue(3*iT + (k+0)%3);
-      int32_t iC_tip = parent.triangleCornerInds.getHostValue(3*iT + (k+1)%3);
       std::pair<int32_t, int32_t> eInd (iV_tail, iV_tip);
-      std::pair<glm::vec2, glm::vec2> eC (cornerCoords[iC_tail], cornerCoords[iC_tip]);
+      std::pair<glm::vec2, glm::vec2> eC (cornerCoords[3*iT + k], cornerCoords[3*iT + (k+1)%3]);
       canonicalizeEdge(eInd, eC); // make sure ordering is consistent
 
       // increment the count
