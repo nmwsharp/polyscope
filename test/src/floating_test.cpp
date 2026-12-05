@@ -95,6 +95,17 @@ TEST_F(PolyscopeTest, FloatingImageTest) {
   polyscope::removeAllStructures();
 }
 
+// An enabled image shown in its ImGui window renders to an intermediate buffer while the UI is being built
+TEST_F(PolyscopeTest, FloatingScalarImageImGuiWindowTest) {
+  std::vector<float> vals(300 * 200, 0.44);
+  polyscope::ScalarImageQuantity* im =
+      polyscope::addScalarImageQuantity("im scalar window", 300, 200, vals, polyscope::ImageOrigin::UpperLeft);
+  im->setEnabled(true);
+  im->setShowInImGuiWindow(true);
+  polyscope::show(3);
+  polyscope::removeAllStructures();
+}
+
 TEST_F(PolyscopeTest, FloatingRenderImageTest) {
 
 
