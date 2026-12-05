@@ -8,6 +8,7 @@
 
 #include "polyscope/affine_remapper.h"
 #include "polyscope/color_management.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
 #include "polyscope/render/managed_buffer.h"
@@ -287,6 +288,15 @@ public:
   // Selection mode
   SurfaceMesh* setSelectionMode(MeshSelectionMode newMode);
   MeshSelectionMode getSelectionMode();
+
+  // == Additional visualization utilities
+
+  // Label every vertex (or face) with its index, as a floating integer label quantity attached to this mesh. The labels
+  // share the vertex positions (or face centers), so they follow any updates. (These are also available in the "Index
+  // Labels" menu in the mesh's UI.)
+  IndexLabelQuantity* addVertexIndexLabels(std::string name = "vertex index labels");
+  IndexLabelQuantity* addFaceIndexLabels(std::string name = "face index labels"); // at the face centers
+
 
   // == Rendering helpers used by quantities
 

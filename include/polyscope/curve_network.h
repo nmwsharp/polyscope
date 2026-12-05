@@ -5,6 +5,7 @@
 #include "polyscope/affine_remapper.h"
 #include "polyscope/color_management.h"
 #include "polyscope/curve_network_quantity.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
 #include "polyscope/standardize_data_array.h"
@@ -111,7 +112,6 @@ public:
   size_t nNodes() { return nodePositions.size(); }
   size_t nEdges() { return edgeTailInds.size(); }
 
-
   // Misc data
   static const std::string structureTypeName;
 
@@ -160,6 +160,13 @@ public:
   CurveNetwork* setMaterial(std::string name);
   std::string getMaterial();
 
+  // == Additional visualization utilities
+
+  // Label every node (or edge) with its index, as a floating integer label quantity attached to this curve network. The
+  // labels share the node positions (or edge centers), so they follow any updates. (These are also available in the
+  // "Index Labels" menu in the curve network's UI.)
+  IndexLabelQuantity* addNodeIndexLabels(std::string name = "node index labels");
+  IndexLabelQuantity* addEdgeIndexLabels(std::string name = "edge index labels"); // at the edge centers
 
 private:
   void computeEdgeCenters();

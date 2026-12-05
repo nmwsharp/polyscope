@@ -4,6 +4,7 @@
 #include "polyscope/sparse_volume_grid_color_quantity.h"
 #include "polyscope/sparse_volume_grid_scalar_quantity.h"
 
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/pick.h"
 #include "polyscope/view.h"
 
@@ -240,7 +241,24 @@ void SparseVolumeGrid::buildCustomUI() {
 }
 
 
+IndexLabelQuantity* SparseVolumeGrid::addCellIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, cellPositions);
+  q->setColor(altIndexLabelColor());
+
+  // The cell centers are inside the cells, so float the labels up out of them (by the distance from the center to a
+  // corner, which is as far as the surface of a cell can be along any line of sight)
+  q->setDepthOffset(absoluteValue(0.5f * glm::length(getGridCellWidth())));
+  q->setLabelDepthOffset(0.f);
+  q->setEnabled(true);
+  return q;
+}
+
 void SparseVolumeGrid::buildCustomOptionsUI() {
+  if (ImGui::BeginMenu("Index Labels")) {
+    buildIndexLabelsMenuItem(*this, "Cells", "cell index labels", [&]() { addCellIndexLabels(); });
+    ImGui::EndMenu();
+  }
+
   if (render::buildMaterialOptionsGui(material.get())) {
     material.manuallyChanged();
     setMaterial(material.get());

@@ -3,6 +3,7 @@
 #include "polyscope/simple_triangle_mesh.h"
 
 #include "polyscope/pick.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
 #include "polyscope/simple_triangle_mesh_color_quantity.h"
@@ -92,7 +93,18 @@ void SimpleTriangleMesh::buildCustomUI() {
 }
 
 
+IndexLabelQuantity* SimpleTriangleMesh::addVertexIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, vertices);
+  q->setEnabled(true);
+  return q;
+}
+
 void SimpleTriangleMesh::buildCustomOptionsUI() {
+  if (ImGui::BeginMenu("Index Labels")) {
+    buildIndexLabelsMenuItem(*this, "Vertices", "vertex index labels", [&]() { addVertexIndexLabels(); });
+    ImGui::EndMenu();
+  }
+
   if (render::buildMaterialOptionsGui(material.get())) {
     material.manuallyChanged();
     setMaterial(material.get()); // trigger the other updates that happen on set()

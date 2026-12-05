@@ -8,6 +8,7 @@
 #include "polyscope/render/managed_buffer.h"
 #include "polyscope/scaled_value.h"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -31,9 +32,6 @@ public:
   virtual void buildCustomUI() override;
   virtual void refresh() override;
   virtual std::string niceName() override;
-
-  // The number of labels
-  virtual size_t nLabels() = 0;
 
   // == Appearance
 
@@ -61,8 +59,11 @@ public:
   IntegerLabelQuantityBase* setLabelDepthOffset(float newVal);
   float getLabelDepthOffset();
 
+  // The label positions, one per label (owned by the subclass, or shared)
+  render::ManagedBuffer<glm::vec3>& positions;
+
 protected:
-  IntegerLabelQuantityBase(std::string name, Structure& parentStructure);
+  IntegerLabelQuantityBase(std::string name, Structure& parentStructure, render::ManagedBuffer<glm::vec3>& positions_);
 
   // Subclasses say where the positions and values of the labels come from
   virtual void setDataAttributes(render::ShaderProgram& p) = 0;
@@ -87,10 +88,11 @@ public:
   IntegerLabelQuantity(std::string name, Structure& parentStructure, std::vector<glm::vec3> positions,
                        std::vector<int32_t> values);
 
-  virtual size_t nLabels() override;
+  // The number of labels
+  size_t nLabels();
 
-  // The positions and values have one entry per label.
-  render::ManagedBuffer<glm::vec3> positions;
+  // The values have one entry per label, matching positions.
+  render::ManagedBuffer<glm::vec3> ownedPositions;
   render::ManagedBuffer<int32_t> values;
 
 protected:
@@ -111,13 +113,17 @@ class IndexLabelQuantity : public IntegerLabelQuantityBase {
 public:
   IndexLabelQuantity(std::string name, Structure& parentStructure, render::ManagedBuffer<glm::vec3>& sharedPositions);
 
-  virtual size_t nLabels() override;
-
-  render::ManagedBuffer<glm::vec3>& positions; // (shared, not owned by this quantity)
-
 protected:
   virtual void setDataAttributes(render::ShaderProgram& p) override;
   virtual std::string getValueRuleName() override;
 };
+
+
+// An orange-ish color used as a default for some built-in structure labels
+inline glm::vec3 altIndexLabelColor() { return glm::vec3{1.f, .8f, .5f}; }
+
+// Helper for building the options menu of a structure which can label its elements with their indices.
+void buildIndexLabelsMenuItem(Structure& structure, std::string itemName, std::string quantityName,
+                              std::function<void()> addLabels);
 
 } // namespace polyscope

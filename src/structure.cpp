@@ -496,6 +496,11 @@ void Structure::removeQuantity(std::string name, bool errorIfAbsent) {
   if (floatingQuantityExists) {
     floatingQuantities.erase(name);
   }
+
+  // the scene needs to be redrawn without the quantity
+  if (quantityExists || floatingQuantityExists) {
+    requestRedraw();
+  }
 }
 
 

@@ -4,6 +4,7 @@
 
 #include "polyscope/combining_hash_functions.h"
 #include "polyscope/elementary_geometry.h"
+#include "polyscope/integer_label_quantity.h"
 #include "polyscope/pick.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
@@ -1177,6 +1178,13 @@ void SurfaceMesh::buildPickUI(const PickResult& rawResult) {
   };
 }
 
+IndexLabelQuantity* SurfaceMesh::addVertexIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, vertexPositions);
+  q->setEnabled(true);
+  return q;
+}
+
+
 glm::vec2 SurfaceMesh::projectToScreenSpace(glm::vec3 coord) {
 
   glm::mat4 viewMat = getModelView();
@@ -1401,7 +1409,20 @@ void SurfaceMesh::buildCustomUI() {
 }
 
 
+IndexLabelQuantity* SurfaceMesh::addFaceIndexLabels(std::string name) {
+  IndexLabelQuantity* q = addIndexLabelQuantity(name, faceCenters);
+  q->setColor(altIndexLabelColor());
+  q->setEnabled(true);
+  return q;
+}
+
 void SurfaceMesh::buildCustomOptionsUI() {
+  if (ImGui::BeginMenu("Index Labels")) {
+    buildIndexLabelsMenuItem(*this, "Vertices", "vertex index labels", [&]() { addVertexIndexLabels(); });
+    buildIndexLabelsMenuItem(*this, "Faces", "face index labels", [&]() { addFaceIndexLabels(); });
+    ImGui::EndMenu();
+  }
+
   if (render::buildMaterialOptionsGui(material.get())) {
     material.manuallyChanged();
     setMaterial(material.get()); // trigger the other updates that happen on set()
