@@ -356,6 +356,8 @@ private:
   void computeDefaultFaceTangentBasisX();
   void computeDefaultFaceTangentBasisY();
   void countEdges();
+  bool resolvePermutationDataSize(const std::vector<size_t>& perm, size_t expectedSize, const std::string& elemName,
+                                  size_t& dataSizeOut);
 
   // Picking-related
   // This is a flat layout of first all vertices, then all faces, etc into a 
