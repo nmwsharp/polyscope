@@ -35,8 +35,8 @@ vertexPositions(           this, uniquePrefix() + "vertexPositions"),
 // (triangle and face inds are always computed initially when we triangulate the mesh)
 triangleVertexInds(        this, uniquePrefix() + "triangleVertexInds"),
 triangleFaceInds(          this, uniquePrefix() + "triangleFaceInds"),
-triangleCornerInds(        this, uniquePrefix() + "triangleCornerInds",          std::bind(&SurfaceMesh::computeTriangleCornerInds, this)),
 triangleAllVertexInds(     this, uniquePrefix() + "triangleAllVertexInds",       std::bind(&SurfaceMesh::computeTriangleAllVertexInds, this)),
+triangleCornerInds(        this, uniquePrefix() + "triangleCornerInds",          std::bind(&SurfaceMesh::computeTriangleCornerInds, this)),
 triangleAllEdgeInds(       this, uniquePrefix() + "triangleAllEdgeInds",         std::bind(&SurfaceMesh::computeTriangleAllEdgeInds, this)),
 triangleAllHalfedgeInds(   this, uniquePrefix() + "triangleHalfedgeInds",        std::bind(&SurfaceMesh::computeTriangleAllHalfedgeInds, this)),
 triangleAllCornerInds(     this, uniquePrefix() + "triangleAllCornerInds",       std::bind(&SurfaceMesh::computeTriangleAllCornerInds, this)),
@@ -308,6 +308,8 @@ void SurfaceMesh::computeTriangleCornerInds() {
   triangleCornerInds.resize(totalCount);
   size_t idx = 0;
 
+  bool haveCustomIndex = !cornerPerm.empty();
+
   for (size_t iF = 0; iF < nFaces(); iF++) {
     size_t iStart = faceIndsStart[iF];
     size_t D = faceIndsStart[iF + 1] - iStart;
@@ -317,6 +319,12 @@ void SurfaceMesh::computeTriangleCornerInds() {
       uint32_t c0 = iStart;
       uint32_t c1 = iStart + j;
       uint32_t c2 = iStart + j + 1;
+
+      if (haveCustomIndex) {
+        c0 = cornerPerm[c0];
+        c1 = cornerPerm[c1];
+        c2 = cornerPerm[c2];
+      }
 
       triangleCornerInds.setHostValue(idx++, c0);
       triangleCornerInds.setHostValue(idx++, c1);

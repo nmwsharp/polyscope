@@ -172,7 +172,7 @@ void SurfaceMesh::setCornerPermutation(const T& perm, size_t expectedSize) {
 
   // attempt to catch cases where the user sets a permutation after already adding quantities which would use the
   // permutation (this is unsupported and will cause bad things)
-  if (triangleAllCornerInds.size() > 0) {
+  if (triangleCornerInds.size() > 0 || triangleAllCornerInds.size() > 0) {
     exception(
         "SurfaceMesh " + name +
         ": a corner index permutation was set after quantities have already used the default permutation. This is "

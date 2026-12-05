@@ -98,11 +98,12 @@ public:
   render::ManagedBuffer<glm::vec3> vertexPositions;
 
   // connectivity / indices
-  render::ManagedBuffer<uint32_t> triangleVertexInds; // on triangulated mesh [3 * nTriFace]
-  render::ManagedBuffer<uint32_t> triangleFaceInds;   // on triangulated mesh [3 * nTriFace]
-  render::ManagedBuffer<uint32_t> triangleCornerInds; // on triangulated mesh [3 * nTriFace]
-  // these next 3 use the ***perm if it has been set
-  render::ManagedBuffer<uint32_t> triangleAllVertexInds;   // on triangulated mesh, all 3 [3 * 3 * nTriFace]
+  render::ManagedBuffer<uint32_t> triangleVertexInds;    // on triangulated mesh [3 * nTriFace]
+  render::ManagedBuffer<uint32_t> triangleFaceInds;      // on triangulated mesh [3 * nTriFace]
+  render::ManagedBuffer<uint32_t> triangleAllVertexInds; // on triangulated mesh, all 3 [3 * 3 * nTriFace]
+
+  // these next 4 use the ***Perm if it has been set
+  render::ManagedBuffer<uint32_t> triangleCornerInds;      // on triangulated mesh [3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleAllEdgeInds;     // on triangulated mesh, all 3 [3 * 3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleAllHalfedgeInds; // on triangulated mesh, all 3 [3 * 3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleAllCornerInds;   // on triangulated mesh, all 3 [3 * 3 * nTriFace]
