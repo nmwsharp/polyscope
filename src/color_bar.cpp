@@ -165,7 +165,7 @@ void ColorBar::renderInlineHistogramToTexture() {
   inlineHistogramFramebuffer->clearColor = {0.0, 0.0, 0.0};
   inlineHistogramFramebuffer->clearAlpha = 0.2;
   inlineHistogramFramebuffer->setViewport(0, 0, texDim, texDim);
-  inlineHistogramFramebuffer->bindForRendering();
+  render::engine->pushBindFramebufferForRendering(*inlineHistogramFramebuffer);
   inlineHistogramFramebuffer->clear();
 
   // = Set uniforms
@@ -183,6 +183,8 @@ void ColorBar::renderInlineHistogramToTexture() {
   }
 
   inlineHistogramProgram->draw();
+
+  render::engine->popBindFramebufferForRendering();
 }
 
 void ColorBar::setOnscreenColorbarEnabled(bool newEnabled) {

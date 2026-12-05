@@ -950,7 +950,6 @@ GLFrameBuffer::GLFrameBuffer(unsigned int sizeX_, unsigned int sizeY_, bool isDe
     handle = 0;
   } else {
     glGenFramebuffers(1, &handle);
-    glBindFramebuffer(GL_FRAMEBUFFER, handle);
   }
   checkGLError();
 };
@@ -961,11 +960,34 @@ GLFrameBuffer::~GLFrameBuffer() {
   }
 }
 
+// Note on binding: engine->currRenderFramebuffer is the framebuffer most recently set up by bindForRendering(), which
+// is still bound; it is null if the current binding is not known. Anything else which binds a framebuffer must either
+// invalidate that (bind()), or restore it afterward (ScopedFramebufferBind).
 void GLFrameBuffer::bind() {
-  if (render::engine) render::engine->currRenderFramebuffer = nullptr;
+  if (render::engine && render::engine->currRenderFramebuffer != this) render::engine->currRenderFramebuffer = nullptr;
   glBindFramebuffer(GL_FRAMEBUFFER, handle);
   checkGLError();
 }
+
+namespace {
+
+// Binds a framebuffer for a non-rendering operation (attaching buffers, reading pixels, etc), then rebinds the
+// framebuffer which was bound for rendering, so that such operations don't disturb rendering.
+class ScopedFramebufferBind {
+public:
+  ScopedFramebufferBind(GLFrameBuffer& f) : prev(render::engine->currRenderFramebuffer) { f.bind(); }
+  ~ScopedFramebufferBind() {
+    if (prev != nullptr && prev != render::engine->currRenderFramebuffer) {
+      glBindFramebuffer(GL_FRAMEBUFFER, prev->getNativeBufferID());
+      render::engine->currRenderFramebuffer = prev;
+    }
+  }
+
+private:
+  FrameBuffer* prev;
+};
+
+} // namespace
 
 void GLFrameBuffer::addColorBuffer(std::shared_ptr<RenderBuffer> renderBufferIn) {
 
@@ -974,7 +996,7 @@ void GLFrameBuffer::addColorBuffer(std::shared_ptr<RenderBuffer> renderBufferIn)
   if (!renderBuffer) exception("tried to bind to non-GL render buffer");
 
   renderBuffer->bind();
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
 
   glFramebufferRenderbuffer(GL_FRAMEBUFFER, colorAttachNum(nColorBuffers), GL_RENDERBUFFER, renderBuffer->getHandle());
   checkGLError();
@@ -989,7 +1011,7 @@ void GLFrameBuffer::addDepthBuffer(std::shared_ptr<RenderBuffer> renderBufferIn)
   if (!renderBuffer) exception("tried to bind to non-GL render buffer");
 
   renderBuffer->bind();
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
 
   // Sanity checks
   // if (depthRenderBuffer != nullptr) exception("OpenGL error: already bound to render buffer");
@@ -1008,7 +1030,7 @@ void GLFrameBuffer::addColorBuffer(std::shared_ptr<TextureBuffer> textureBufferI
   if (!textureBuffer) exception("tried to bind to non-GL texture buffer");
 
   textureBuffer->bind();
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
   checkGLError();
 
   glFramebufferTexture2D(GL_FRAMEBUFFER, colorAttachNum(nColorBuffers), GL_TEXTURE_2D, textureBuffer->getHandle(), 0);
@@ -1026,7 +1048,7 @@ void GLFrameBuffer::addDepthBuffer(std::shared_ptr<TextureBuffer> textureBufferI
   if (!textureBuffer) exception("tried to bind to non-GL texture buffer");
 
   textureBuffer->bind();
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
   checkGLError();
 
   // Sanity checks
@@ -1040,7 +1062,7 @@ void GLFrameBuffer::addDepthBuffer(std::shared_ptr<TextureBuffer> textureBufferI
 }
 
 void GLFrameBuffer::setDrawBuffers() {
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
 
   std::vector<GLenum> buffs;
   for (int i = 0; i < nColorBuffers; i++) {
@@ -1068,7 +1090,10 @@ bool GLFrameBuffer::bindForRendering() {
 
   // Check if the frame buffer is okay. Cache completeness for offscreen FBOs (invalidated on resize / attachment
   // changes) to avoid synchronous driver stalls from calling glCheckFramebufferStatus() on every bind.
-  if (sizeX == 0 || sizeY == 0) return false;
+  if (sizeX == 0 || sizeY == 0) {
+    render::engine->currRenderFramebuffer = nullptr;
+    return false;
+  }
   if (handle == 0 || !verifiedComplete) {
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
       // it would be nice to error out here, but it seems that on some platforms this happens even during normal flow.
@@ -1077,6 +1102,7 @@ bool GLFrameBuffer::bindForRendering() {
 
       // exception("OpenGL error occurred: framebuffer not complete!");
       // std::cout << "OpenGL error occurred: framebuffer not complete!\n";
+      render::engine->currRenderFramebuffer = nullptr;
       return false;
     }
     if (handle != 0) verifiedComplete = true;
@@ -1122,7 +1148,7 @@ std::array<float, 4> GLFrameBuffer::readFloat4(int xPos, int yPos) {
 
   glFlush();
   glFinish();
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
 
   // Read from the buffer
   std::array<float, 4> result;
@@ -1137,7 +1163,7 @@ float GLFrameBuffer::readDepth(int xPos, int yPos) {
 
   glFlush();
   glFinish();
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
 
   // Read from the buffer
   float result = 1.;
@@ -1151,7 +1177,7 @@ std::vector<unsigned char> GLFrameBuffer::readBuffer() {
   glFlush();
   glFinish();
 
-  bind();
+  ScopedFramebufferBind scopedBind(*this);
 
   int w = getSizeX();
   int h = getSizeY();
@@ -1173,11 +1199,13 @@ void GLFrameBuffer::blitTo(FrameBuffer* targetIn, int targetPosX, int targetPosY
   // target->bindForRendering();
   bindForRendering();
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target->getHandle());
-  if (render::engine) render::engine->currRenderFramebuffer = nullptr;
 
   glBlitFramebuffer(0, 0, getSizeX(), getSizeY(), targetPosX, targetPosY, targetPosX + getSizeX(),
                     targetPosY + getSizeY(), GL_COLOR_BUFFER_BIT, GL_NEAREST);
   checkGLError();
+
+  // restore the draw binding to this framebuffer, which is still the one bound for rendering
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, handle);
 }
 
 uint32_t GLFrameBuffer::getNativeBufferID() { return handle; }
