@@ -1025,8 +1025,6 @@ void SurfaceMesh::setMeshPickAttributes(render::ShaderProgram& p) {
       if (!usingSimplePick) {
         if (edgesHaveBeenUsed || halfedgesHaveBeenUsed) {
 
-          triangleAllEdgeInds.ensureHostBufferPopulated();
-          triangleAllHalfedgeInds.ensureHostBufferPopulated();
           const uint32_t* eDataVec =
               (edgesHaveBeenUsed && !halfedgesHaveBeenUsed) ? triangleAllEdgeInds.begin() : triangleAllHalfedgeInds.begin();
           size_t offset =
