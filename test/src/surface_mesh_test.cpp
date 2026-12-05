@@ -486,6 +486,94 @@ TEST_F(PolyscopeTest, SurfaceMeshCornerParam) {
   polyscope::removeAllStructures();
 }
 
+TEST_F(PolyscopeTest, SurfaceMeshCustomPermutation) {
+  // A mish-mash of checks to exercise some (but not all) custom permutation logic
+
+  // Bisected quad with boundary (4 verts, 2 faces, 5 edges, 6 interior halfedges/corners),
+  // using sparse Geometry Central-style permutations where dataSize > nElements().
+  std::vector<glm::vec3> verts = {{0.f, 0.f, 0.f}, {1.f, 0.f, 0.f}, {1.f, 1.f, 0.f}, {0.f, 1.f, 0.f}};
+  std::vector<std::vector<size_t>> faces = {{0, 1, 2}, {0, 2, 3}};
+
+  // Canonical edge order from faces: (0,1)->0, (1,2)->1, (2,0)->2, (2,3)->3, (3,0)->4
+  std::vector<size_t> edgePerm = {6, 2, 0, 7, 4};        // size 5, user index space [0, 8)
+  std::vector<size_t> halfedgePerm = {0, 2, 4, 6, 8, 1}; // size 6, user index space [0, 10)
+  std::vector<size_t> cornerPerm = {0, 2, 4, 6, 8, 1};   // size 6, user index space [0, 10)
+  size_t edgeDataSize = 8;
+  size_t halfedgeDataSize = 10;
+  size_t cornerDataSize = 10;
+
+  std::array<std::pair<std::vector<size_t>, size_t>, 3> perms = {{
+      {edgePerm, edgeDataSize},
+      {halfedgePerm, halfedgeDataSize},
+      {cornerPerm, cornerDataSize},
+  }};
+
+  auto psMesh = polyscope::registerSurfaceMesh("quad_custom_perm", verts, faces, perms);
+  EXPECT_EQ(psMesh->edgeDataSize, edgeDataSize);
+  EXPECT_EQ(psMesh->halfedgeDataSize, halfedgeDataSize);
+  EXPECT_EQ(psMesh->cornerDataSize, cornerDataSize);
+
+  // Verify triangleCornerInds and triangleAllCornerInds apply cornerPerm
+  psMesh->triangleCornerInds.ensureHostBufferPopulated();
+  ASSERT_EQ(psMesh->triangleCornerInds.size(), cornerPerm.size());
+  for (size_t i = 0; i < cornerPerm.size(); i++) {
+    EXPECT_EQ(psMesh->triangleCornerInds.getHostValue(i), cornerPerm[i]);
+  }
+  psMesh->triangleAllCornerInds.ensureHostBufferPopulated();
+  for (size_t iF = 0; iF < 2; iF++) {
+    for (size_t k = 0; k < 3; k++) {
+      EXPECT_EQ(psMesh->triangleAllCornerInds.getHostValue(9 * iF + 3 * k + 0), cornerPerm[3 * iF + 0]);
+      EXPECT_EQ(psMesh->triangleAllCornerInds.getHostValue(9 * iF + 3 * k + 1), cornerPerm[3 * iF + 1]);
+      EXPECT_EQ(psMesh->triangleAllCornerInds.getHostValue(9 * iF + 3 * k + 2), cornerPerm[3 * iF + 2]);
+    }
+  }
+
+  // Corner parameterization: UVs match vertex XY positions in GC corner index space
+  // Polyscope corners: f0={v0,v1,v2} -> GC {0,2,4}; f1={v0,v2,v3} -> GC {6,8,1}
+  std::vector<glm::vec2> uvCoords(cornerDataSize, glm::vec2{-99.f, -99.f});
+  uvCoords[0] = {0.f, 0.f}; // f0, v0
+  uvCoords[2] = {1.f, 0.f}; // f0, v1
+  uvCoords[4] = {1.f, 1.f}; // f0, v2
+  uvCoords[6] = {0.f, 0.f}; // f1, v0
+  uvCoords[8] = {1.f, 1.f}; // f1, v2
+  uvCoords[1] = {0.f, 1.f}; // f1, v3
+
+  auto qParam = psMesh->addParameterizationQuantity("param", uvCoords);
+  qParam->setEnabled(true);
+
+  std::vector<glm::vec2> expandedUVs = qParam->coords.getIndexedDataCopy(psMesh->triangleCornerInds);
+  ASSERT_EQ(expandedUVs.size(), 6u);
+  for (size_t i = 0; i < 6; i++) {
+    EXPECT_EQ(expandedUVs[i], uvCoords[cornerPerm[i]]);
+  }
+
+  // Seam curve network should handle permuted corner indices (and sparse cornerDataSize > nCorners()) cleanly
+  auto seamCurves = qParam->createCurveNetworkFromSeams("quad_seams");
+  EXPECT_EQ(seamCurves->nEdges(), 4u); // 4 boundary edges; interior diagonal has matching UVs
+
+  // Add scalar quantities on edges, halfedges, and corners (both standard and categorical)
+  std::vector<float> eVals(edgeDataSize, 1.f);
+  std::vector<float> heVals(halfedgeDataSize, 2.f);
+  std::vector<float> cVals(cornerDataSize, 3.f);
+  auto qE = psMesh->addEdgeScalarQuantity("eScalar", eVals);
+  auto qHE = psMesh->addHalfedgeScalarQuantity("heScalar", heVals);
+  auto qC = psMesh->addCornerScalarQuantity("cScalar", cVals);
+  auto qCCat = psMesh->addCornerScalarQuantity("cScalarCat", cVals, polyscope::DataType::CATEGORICAL);
+  qE->setEnabled(true);
+  polyscope::show(1);
+  qHE->setEnabled(true);
+  polyscope::show(1);
+  qC->setEnabled(true);
+  polyscope::show(1);
+  qCCat->setEnabled(true);
+  polyscope::show(1);
+
+  // Trigger pick buffer setup
+  polyscope::pickAtBufferInds(glm::ivec2(10, 10));
+
+  polyscope::removeAllStructures();
+}
+
 TEST_F(PolyscopeTest, SurfaceMeshVertexParam) {
   auto psMesh = registerTriangleMesh();
   std::vector<glm::vec2> vals(psMesh->nVertices(), {1., 2.});
