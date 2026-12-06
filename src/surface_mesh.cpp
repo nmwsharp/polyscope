@@ -584,7 +584,8 @@ void SurfaceMesh::computeVertexNormals() {
 
     for (size_t j = 0; j < D; j++) {
       size_t iV = faceIndsEntries[start + j];
-      vertexNormals.setHostValue(iV, vertexNormals.getHostValue(iV) + fN * static_cast<float>(faceAreas.getHostValue(iF)));
+      vertexNormals.setHostValue(iV,
+                                 vertexNormals.getHostValue(iV) + fN * static_cast<float>(faceAreas.getHostValue(iF)));
     }
   }
 
@@ -924,12 +925,14 @@ void SurfaceMesh::preparePick() {
 
 void SurfaceMesh::setMeshGeometryAttributes(render::ShaderProgram& p) {
   if (p.hasAttribute("a_vertexPositions")) {
-    p.setAttribute("a_vertexPositions", vertexPositions.getIndexedRenderAttributeBuffer(triangleVertexInds), &vertexPositions);
+    p.setAttribute("a_vertexPositions", vertexPositions.getIndexedRenderAttributeBuffer(triangleVertexInds),
+                   &vertexPositions);
   }
   if (p.hasAttribute("a_vertexNormals")) {
 
     if (getShadeStyle() == MeshShadeStyle::Smooth) {
-      p.setAttribute("a_vertexNormals", vertexNormals.getIndexedRenderAttributeBuffer(triangleVertexInds), &vertexNormals);
+      p.setAttribute("a_vertexNormals", vertexNormals.getIndexedRenderAttributeBuffer(triangleVertexInds),
+                     &vertexNormals);
     } else {
       // these aren't actually used in in the automatically-generated case, but the shader is set up in a lazy way so
       // it is still needed
@@ -1046,8 +1049,8 @@ void SurfaceMesh::setMeshPickAttributes(render::ShaderProgram& p) {
       if (!usingSimplePick) {
         if (edgesHaveBeenUsed || halfedgesHaveBeenUsed) {
 
-          const uint32_t* eDataVec =
-              (edgesHaveBeenUsed && !halfedgesHaveBeenUsed) ? triangleAllEdgeInds.begin() : triangleAllHalfedgeInds.begin();
+          const uint32_t* eDataVec = (edgesHaveBeenUsed && !halfedgesHaveBeenUsed) ? triangleAllEdgeInds.begin()
+                                                                                   : triangleAllHalfedgeInds.begin();
           size_t offset =
               (edgesHaveBeenUsed && !halfedgesHaveBeenUsed) ? edgeGlobalPickIndStart : halfedgeGlobalPickIndStart;
 
@@ -1104,6 +1107,7 @@ std::vector<std::string> SurfaceMesh::addSurfaceMeshRules(std::vector<std::strin
   initRules = addStructureRules(initRules);
 
   if (withMesh) {
+    initRules = swapRule(initRules, "GENERATE_VIEW_POS", "MESH_PROPAGATE_VIEW_POS");
 
     if (withSurfaceShade) {
       // rules that only get used when we're shading the surface of the mesh
@@ -1113,6 +1117,9 @@ std::vector<std::string> SurfaceMesh::addSurfaceMeshRules(std::vector<std::strin
       }
 
       if (shadeStyle.get() == MeshShadeStyle::TriFlat) {
+        if (!hasRule(initRules, "MESH_PROPAGATE_VIEW_POS")) {
+          initRules.push_back("MESH_PROPAGATE_VIEW_POS");
+        }
         initRules.push_back("MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS");
       }
 

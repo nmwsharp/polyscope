@@ -162,6 +162,7 @@ void VectorQuantity<QuantityT>::createProgram() {
 
   std::vector<std::string> rules =
       this->quantity.parent.addStructureRules({"BUILD_RAY_FOR_FRAGMENT_DYNAMIC", "SHADE_BASECOLOR"});
+  rules = swapRule(rules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
   if (this->quantity.parent.wantsCullPosition()) {
     rules.push_back("VECTOR_CULLPOS_FROM_TAIL");
   }
@@ -287,6 +288,7 @@ void TangentVectorQuantity<QuantityT>::createProgram() {
 
   std::vector<std::string> rules =
       this->quantity.parent.addStructureRules({"BUILD_RAY_FOR_FRAGMENT_DYNAMIC", "SHADE_BASECOLOR"});
+  rules = swapRule(rules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
   if (this->quantity.parent.wantsCullPosition()) {
     rules.push_back("VECTOR_CULLPOS_FROM_TAIL");
   }

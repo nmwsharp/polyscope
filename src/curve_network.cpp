@@ -226,6 +226,7 @@ void CurveNetwork::drawPickDelayed() {
 
 std::vector<std::string> CurveNetwork::addCurveNetworkNodeRules(std::vector<std::string> initRules) {
   initRules = addStructureRules(initRules);
+  initRules = swapRule(initRules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
 
   initRules.push_back("BUILD_RAY_FOR_FRAGMENT_DYNAMIC");
 
@@ -239,6 +240,7 @@ std::vector<std::string> CurveNetwork::addCurveNetworkNodeRules(std::vector<std:
 }
 std::vector<std::string> CurveNetwork::addCurveNetworkEdgeRules(std::vector<std::string> initRules) {
   initRules = addStructureRules(initRules);
+  initRules = swapRule(initRules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
 
   initRules.push_back("BUILD_RAY_FOR_FRAGMENT_DYNAMIC");
 

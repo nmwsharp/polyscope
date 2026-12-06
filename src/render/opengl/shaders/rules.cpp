@@ -405,49 +405,24 @@ const ShaderReplacementRule GENERATE_VIEW_POS (
     /* textures */ {}
 );
 
-const ShaderReplacementRule PROJ_AND_INV_PROJ_MAT (
-    /* rule name */ "PROJ_AND_INV_PROJ_MAT",
+const ShaderReplacementRule GENERATE_VIEW_POS_FROM_PHIT(
+    /* rule name */ "GENERATE_VIEW_POS_FROM_PHIT",
     { /* replacement sources */
-      {"FRAG_DECLARATIONS", R"(
-        uniform mat4 u_invProjMatrix;
-        uniform vec4 u_viewport;
-        )"}
-    },
-    /* uniforms */ {
-        {"u_invProjMatrix", RenderDataType::Matrix44Float},
-        {"u_viewport", RenderDataType::Vector4Float},
-    },
-    /* attributes */ {},
-    /* textures */ {}
-);
-
-const ShaderReplacementRule COMPUTE_SHADE_NORMAL_FROM_POSITION (
-    /* rule name */ "COMPUTE_SHADE_NORMAL_FROM_POSITION",
-    { /* replacement sources */
-      {"FRAG_DECLARATIONS", R"(
-        vec3 fragmentViewPosition(vec4 viewport, vec2 depthRange, mat4 invProjMat, vec4 fragCoord);
-        )"},
-      {"GENERATE_SHADE_VALUE", R"(
-        vec2 depthRange_fornormal = vec2(gl_DepthRange.near, gl_DepthRange.far);
-        vec3 viewPos_fornormal = fragmentViewPosition(u_viewport, depthRange_fornormal, u_invProjMatrix, gl_FragCoord);
-        shadeNormal = normalize(cross(dFdx(viewPos_fornormal),dFdy(viewPos_fornormal)));
-        )"}
+      {"GLOBAL_FRAGMENT_FILTER_PREP", R"(
+        vec3 viewPos = pHit;
+      )"},
     },
     /* uniforms */ {},
     /* attributes */ {},
     /* textures */ {}
 );
 
-// Flat-shading normal from the screen-space derivatives of the interpolated view-space position, for mesh programs
-// without a normal attribute. Requires u_modelView and a_vertexPositions in the vertex shader.
-//
-// The view-space position is propagated from the vertex shader, rather than reconstructed from gl_FragCoord via the
-// inverse projection. The reconstruction loses precision far from the camera, which gives noisy normals and aliasing
-// patterns.
-//
-// output: vec3 shadeNormal
-const ShaderReplacementRule MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS(
-    /* rule name */ "MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS",
+// Propagates view-space vertex position from vertex shader to fragment shader for mesh programs,
+// and defines `vec3 viewPos` in GLOBAL_FRAGMENT_FILTER_PREP.
+// Requires u_modelView and a_vertexPositions in the vertex shader.
+// output: in vec3 a_viewPosToFrag, vec3 viewPos
+const ShaderReplacementRule MESH_PROPAGATE_VIEW_POS(
+    /* rule name */ "MESH_PROPAGATE_VIEW_POS",
     { /* replacement sources */
       {"VERT_DECLARATIONS", R"(
           out vec3 a_viewPosToFrag;
@@ -458,6 +433,22 @@ const ShaderReplacementRule MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS(
       {"FRAG_DECLARATIONS", R"(
           in vec3 a_viewPosToFrag;
         )"},
+      {"GLOBAL_FRAGMENT_FILTER_PREP", R"(
+          vec3 viewPos = a_viewPosToFrag;
+        )"},
+    },
+    /* uniforms */ {},
+    /* attributes */ {},
+    /* textures */ {}
+);
+
+// Flat-shading normal from the screen-space derivatives of the interpolated view-space position, for mesh programs
+// without a normal attribute. Requires MESH_PROPAGATE_VIEW_POS.
+//
+// output: vec3 shadeNormal
+const ShaderReplacementRule MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS(
+    /* rule name */ "MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS",
+    { /* replacement sources */
       {"GENERATE_SHADE_VALUE", R"(
           shadeNormal = normalize(cross(dFdx(a_viewPosToFrag), dFdy(a_viewPosToFrag)));
         )"},

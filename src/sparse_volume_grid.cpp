@@ -466,18 +466,12 @@ void SparseVolumeGrid::ensureWireframeProgramsPrepared() {
 
   // Node (sphere) program
   {
-    // clang-format off
-    wireframeNodeProgram = render::engine->requestShader("RAYCAST_SPHERE",
-        render::engine->addMaterialRules(material.get(),
-          addStructureRules(
-            { "BUILD_RAY_FOR_FRAGMENT_DYNAMIC",
-              wantsCullPosition() ? "SPHERE_CULLPOS_FROM_CENTER" : "",
-              "SHADE_BASECOLOR"
-            }
-          )
-        )
-      );
-    // clang-format on
+    std::vector<std::string> rules = addStructureRules({"BUILD_RAY_FOR_FRAGMENT_DYNAMIC", "SHADE_BASECOLOR"});
+    rules = swapRule(rules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
+    if (wantsCullPosition()) rules.push_back("SPHERE_CULLPOS_FROM_CENTER");
+    rules = render::engine->addMaterialRules(material.get(), rules);
+    wireframeNodeProgram = render::engine->requestShader("RAYCAST_SPHERE", rules);
+
     wireframeNodeProgram->setAttribute("a_position", nodePositionsVec);
     wireframeNodeProgram->setDrawCount(nodePositionsVec.size());
     render::engine->setMaterial(*wireframeNodeProgram, material.get());
@@ -485,18 +479,11 @@ void SparseVolumeGrid::ensureWireframeProgramsPrepared() {
 
   // Edge (cylinder) program
   {
-    // clang-format off
-    wireframeEdgeProgram = render::engine->requestShader("RAYCAST_CYLINDER",
-        render::engine->addMaterialRules(material.get(),
-          addStructureRules(
-            { "BUILD_RAY_FOR_FRAGMENT_DYNAMIC",
-              wantsCullPosition() ? "CYLINDER_CULLPOS_FROM_MID" : "",
-              "SHADE_BASECOLOR"
-            }
-          )
-        )
-      );
-    // clang-format on
+    std::vector<std::string> rules = addStructureRules({"BUILD_RAY_FOR_FRAGMENT_DYNAMIC", "SHADE_BASECOLOR"});
+    rules = swapRule(rules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
+    if (wantsCullPosition()) rules.push_back("CYLINDER_CULLPOS_FROM_MID");
+    rules = render::engine->addMaterialRules(material.get(), rules);
+    wireframeEdgeProgram = render::engine->requestShader("RAYCAST_CYLINDER", rules);
 
     wireframeEdgeProgram->setAttribute("a_position_tail", edgeTailPositions);
     wireframeEdgeProgram->setAttribute("a_position_tip", edgeTipPositions);

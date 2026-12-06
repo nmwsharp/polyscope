@@ -759,6 +759,9 @@ std::vector<std::string> VolumeMesh::addVolumeMeshRules(std::vector<std::string>
                                                         bool isSlice) {
 
   initRules = addStructureRules(initRules);
+  if (!isSlice) {
+    initRules = swapRule(initRules, "GENERATE_VIEW_POS", "MESH_PROPAGATE_VIEW_POS");
+  }
 
   if (withSurfaceShade) {
     if (getEdgeWidth() > 0) {
