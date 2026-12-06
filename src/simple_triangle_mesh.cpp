@@ -2,8 +2,8 @@
 
 #include "polyscope/simple_triangle_mesh.h"
 
-#include "polyscope/pick.h"
 #include "polyscope/integer_label_quantity.h"
+#include "polyscope/pick.h"
 #include "polyscope/polyscope.h"
 #include "polyscope/render/engine.h"
 #include "polyscope/simple_triangle_mesh_color_quantity.h"
@@ -289,10 +289,14 @@ std::vector<std::string> SimpleTriangleMesh::addSimpleTriangleMeshRules(std::vec
                                                                         bool withSurfaceShade) {
 
   initRules = addStructureRules(initRules);
-
-  initRules.push_back("MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS");
+  initRules = swapRule(initRules, "GENERATE_VIEW_POS", "MESH_PROPAGATE_VIEW_POS");
 
   if (withSurfaceShade) {
+    if (!hasRule(initRules, "MESH_PROPAGATE_VIEW_POS")) {
+      initRules.push_back("MESH_PROPAGATE_VIEW_POS");
+    }
+    initRules.push_back("MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS");
+
     // rules that only get used when we're shading the surface of the mesh
     if (getEdgeWidth() > 0) {
       initRules.push_back("SIMPLE_MESH_WIREFRAME_FROM_BUFFERS");

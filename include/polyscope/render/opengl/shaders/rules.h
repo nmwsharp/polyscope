@@ -35,9 +35,9 @@ extern const ShaderReplacementRule SHADE_BASECOLOR;             // constant from
 extern const ShaderReplacementRule PREMULTIPLY_COLOR;
 
 // Positions, culling, etc
-extern const ShaderReplacementRule GENERATE_VIEW_POS;          // computes viewPos, position in viewspace for fragment
-extern const ShaderReplacementRule PROJ_AND_INV_PROJ_MAT;
-extern const ShaderReplacementRule COMPUTE_SHADE_NORMAL_FROM_POSITION;
+extern const ShaderReplacementRule GENERATE_VIEW_POS;           // computes viewPos from depth (least-good, but general version)
+extern const ShaderReplacementRule GENERATE_VIEW_POS_FROM_PHIT; // computes viewPos from raycast pHit
+extern const ShaderReplacementRule MESH_PROPAGATE_VIEW_POS;     // interpolates a_viewPosToFrag and sets viewPos
 extern const ShaderReplacementRule MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS;
 extern const ShaderReplacementRule PREMULTIPLY_LIT_COLOR;
 extern const ShaderReplacementRule CULL_POS_FROM_VIEW;

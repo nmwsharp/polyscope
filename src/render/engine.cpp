@@ -1594,4 +1594,14 @@ std::vector<std::string> removeRule(std::vector<std::string> initRules, std::str
   return initRules;
 }
 
+std::vector<std::string> swapRule(std::vector<std::string> initRules, std::string oldRuleName,
+                                  std::string newRuleName) {
+  std::replace(initRules.begin(), initRules.end(), oldRuleName, newRuleName);
+  return initRules;
+}
+
+bool hasRule(const std::vector<std::string>& rules, const std::string& ruleName) {
+  return std::find(rules.begin(), rules.end(), ruleName) != rules.end();
+}
+
 } // namespace polyscope

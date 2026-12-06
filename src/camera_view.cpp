@@ -155,6 +155,7 @@ void CameraView::prepare() {
 
   {
     std::vector<std::string> rules = addStructureRules({"BUILD_RAY_FOR_FRAGMENT_DYNAMIC", "SHADE_BASECOLOR"});
+    rules = swapRule(rules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
     if (wantsCullPosition()) rules.push_back("SPHERE_CULLPOS_FROM_CENTER");
     rules = render::engine->addMaterialRules(material, rules);
     nodeProgram = render::engine->requestShader("RAYCAST_SPHERE", rules);
@@ -162,6 +163,7 @@ void CameraView::prepare() {
 
   {
     std::vector<std::string> rules = addStructureRules({"BUILD_RAY_FOR_FRAGMENT_DYNAMIC", "SHADE_BASECOLOR"});
+    rules = swapRule(rules, "GENERATE_VIEW_POS", "GENERATE_VIEW_POS_FROM_PHIT");
     if (wantsCullPosition()) rules.push_back("CYLINDER_CULLPOS_FROM_MID");
     rules = render::engine->addMaterialRules(material, rules);
     edgeProgram = render::engine->requestShader("RAYCAST_CYLINDER", rules);
@@ -186,6 +188,7 @@ void CameraView::preparePick() {
 
   // Create a new pick program
   std::vector<std::string> rules = addStructureRules({"MESH_PROPAGATE_PICK_SIMPLE"});
+  rules = swapRule(rules, "GENERATE_VIEW_POS", "MESH_PROPAGATE_VIEW_POS");
   if (wantsCullPosition()) rules.push_back("MESH_PROPAGATE_CULLPOS");
   pickFrameProgram = render::engine->requestShader("MESH", rules, render::ShaderReplacementDefaults::Pick);
 

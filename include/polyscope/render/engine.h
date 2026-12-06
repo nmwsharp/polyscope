@@ -264,7 +264,7 @@ class RenderBuffer {
 public:
   // abstract class: use the factory methods from the Engine class
   RenderBuffer(RenderBufferType type_, unsigned int sizeX_, unsigned int sizeY_);
-  virtual ~RenderBuffer(){};
+  virtual ~RenderBuffer() {};
 
   virtual void resize(unsigned int newX, unsigned int newY);
 
@@ -285,7 +285,7 @@ class FrameBuffer {
 public:
   // abstract class: use the factory methods from the Engine class
   FrameBuffer();
-  virtual ~FrameBuffer(){};
+  virtual ~FrameBuffer() {};
 
   virtual void bind() = 0;
   // Bind to this framebuffer so subsequent draw calls will go to it
@@ -404,7 +404,7 @@ class ShaderProgram {
 
 public:
   ShaderProgram(DrawMode dm);
-  virtual ~ShaderProgram(){};
+  virtual ~ShaderProgram() {};
 
 
   // === Store data
@@ -850,5 +850,7 @@ inline std::string getRenderEngineBackendName() { return engineBackendName; }
 
 // === Small free helpers
 std::vector<std::string> removeRule(std::vector<std::string> initRules, std::string ruleName);
+std::vector<std::string> swapRule(std::vector<std::string> initRules, std::string oldRuleName, std::string newRuleName);
+bool hasRule(const std::vector<std::string>& rules, const std::string& ruleName);
 
 } // namespace polyscope

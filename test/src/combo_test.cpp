@@ -76,10 +76,38 @@ TEST_F(PolyscopeTest, TransparencyTest) {
 // Do some slice plane stuff
 TEST_F(PolyscopeTest, SlicePlaneTest) {
 
-  // Surface mesh
+  // Surface mesh (also exercise TriFlat + tangent vectors with slice planes)
   auto psMesh = registerTriangleMesh();
   std::vector<double> vScalar(psMesh->nVertices(), 7.);
   auto q1 = psMesh->addVertexDistanceQuantity("distance", vScalar);
+  std::vector<glm::vec2> tVecs(psMesh->nFaces(), {1., 2.});
+  std::vector<glm::vec3> basisX(psMesh->nFaces(), {1., 0., 0.});
+  std::vector<glm::vec3> basisY(psMesh->nFaces(), {0., 1., 0.});
+  psMesh->addFaceTangentVectorQuantity("tVecs", tVecs, basisX, basisY)->setEnabled(true);
+
+  // Simple triangle mesh
+  registerSimpleTriangleMesh("simple_slice");
+
+  // Camera view
+  polyscope::registerCameraView(
+      "cam_slice",
+      polyscope::CameraParameters(polyscope::CameraIntrinsics::fromFoVDegVerticalAndAspect(60, 2.),
+                                  polyscope::CameraExtrinsics::fromVectors(
+                                      glm::vec3{2., 2., 2.}, glm::vec3{-1., -1., -1.}, glm::vec3{0., 1., 0.})));
+
+  // Sparse volume grid with wireframe (raycast spheres + cylinders)
+  auto psSparse =
+      polyscope::registerSparseVolumeGrid("sparse_slice", glm::vec3{0.f, 0.f, 0.f}, glm::vec3{0.5f, 0.5f, 0.5f},
+                                          std::vector<glm::ivec3>{{0, 0, 0}, {1, 0, 0}});
+  psSparse->setRenderMode(polyscope::SparseVolumeGridRenderMode::Wireframe);
+
+  // Volume grid with isosurface
+  auto psGrid = polyscope::registerVolumeGrid("grid_slice", {4, 4, 4}, glm::vec3{-1., -1., -1.}, glm::vec3{1., 1., 1.});
+  auto qGridIso = psGrid->addNodeScalarQuantityFromCallable("iso", [](glm::vec3 p) { return glm::length(p) - 0.5f; });
+  qGridIso->setGridcubeVizEnabled(false);
+  qGridIso->setIsosurfaceVizEnabled(true);
+  qGridIso->setSlicePlanesAffectIsosurface(true);
+  qGridIso->setEnabled(true);
 
   // Point cloud
   auto psPoints = registerPointCloud();
@@ -113,6 +141,14 @@ TEST_F(PolyscopeTest, SlicePlaneTest) {
   // render with one slice plane
   polyscope::addSlicePlane();
   polyscope::show(3);
+
+  // exercise TriFlat + picking + VolumeGrid !cullWholeElements with slice plane active
+  psMesh->setShadeStyle(polyscope::MeshShadeStyle::TriFlat);
+  psGrid->setCullWholeElements(false);
+  polyscope::show(1);
+  polyscope::pickAtBufferInds(glm::ivec2(77, 88));
+  psGrid->setCullWholeElements(true);
+  psMesh->setShadeStyle(polyscope::MeshShadeStyle::Flat);
 
   // try a few variations of point cloud settings
   psPoints->setCullWholeElements(false);

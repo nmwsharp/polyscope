@@ -171,9 +171,9 @@ void VolumeGridNodeScalarQuantity::createIsosurfaceProgram() {
     p = glm::vec3{p.z, p.y, p.x} * scale + parent.getBoundMin();
   }
 
-  std::vector<std::string> isoProgramRules{"SHADE_BASECOLOR", "MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS"};
+  std::vector<std::string> isoProgramRules{"SHADE_BASECOLOR", "MESH_PROPAGATE_VIEW_POS",
+                                           "MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS"};
   if (getSlicePlanesAffectIsosurface() && render::engine->slicePlanesEnabled()) {
-    isoProgramRules.push_back("GENERATE_VIEW_POS");
     isoProgramRules.push_back("CULL_POS_FROM_VIEW");
   }
 
@@ -181,9 +181,7 @@ void VolumeGridNodeScalarQuantity::createIsosurfaceProgram() {
   // clang-format off
   isosurfaceProgram = render::engine->requestShader("SIMPLE_MESH",
       render::engine->addMaterialRules(parent.getMaterial(), 
-        parent.addStructureRules(
-          isoProgramRules
-        )
+        isoProgramRules
       ),
     getSlicePlanesAffectIsosurface() ? 
      render::ShaderReplacementDefaults::SceneObject :
