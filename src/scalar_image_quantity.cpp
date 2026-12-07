@@ -155,16 +155,6 @@ void ScalarImageQuantity::refresh() {
 
 std::string ScalarImageQuantity::niceName() { return name + " (scalar image)"; }
 
-void ScalarImageQuantity::setEnabled(bool newEnabled) {
-  if (newEnabled == isEnabled()) return;
-  if (newEnabled == true && getShowFullscreen()) {
-    // if drawing fullscreen, disable anything else which was already drawing fullscreen
-    disableAllFullscreenArtists();
-  }
-  enabled = newEnabled;
-  requestRedraw();
-}
-
 
 // Instantiate a construction helper which is used to avoid header dependencies. See forward declaration and note in
 // structure.ipp.

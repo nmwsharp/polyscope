@@ -154,16 +154,6 @@ void ColorImageQuantity::refresh() {
 }
 
 
-void ColorImageQuantity::setEnabled(bool newEnabled) {
-  if (newEnabled == isEnabled()) return;
-  if (newEnabled == true && getShowFullscreen()) {
-    // if drawing fullscreen, disable anything else which was already drawing fullscreen
-    disableAllFullscreenArtists();
-  }
-  enabled = newEnabled;
-  requestRedraw();
-}
-
 ColorImageQuantity* ColorImageQuantity::setIsPremultiplied(bool val) {
   isPremultiplied = val;
   refresh();

@@ -28,6 +28,8 @@ public:
 
   // == Setters and getters
 
+  virtual void setEnabled(bool newEnabled) override;
+
   size_t nPix();
 
   void setShowFullscreen(bool newVal);
@@ -65,6 +67,7 @@ protected:
   virtual void renderIntermediate();
 
   bool parentIsCameraView();
+  void disableOtherCameraBillboardImages();
   void buildImageUI();
   void buildImageOptionsUI();
 };

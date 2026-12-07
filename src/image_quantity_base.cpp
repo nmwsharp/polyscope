@@ -25,6 +25,17 @@ ImageQuantity::ImageQuantity(Structure& parent_, std::string name_, size_t dimX_
     isShowingImGuiWindow.setPassive(false);
   }
 
+  // If enabled=true was pulled from the PersistentValue cache, run the domination logic from setEnabled(true)
+  // (Quantity's base constructor cannot dispatch to our virtual override)
+  if (isEnabled()) {
+    if (getShowFullscreen()) {
+      disableAllFullscreenArtists(this);
+    }
+    if (getShowInCameraBillboard()) {
+      disableOtherCameraBillboardImages();
+    }
+  }
+
   requestRedraw();
 }
 
@@ -55,9 +66,35 @@ void ImageQuantity::renderIntermediate() {
 }
 
 void ImageQuantity::disableFullscreenDrawing() {
-  if (getShowFullscreen() && isEnabled() && parent.isEnabled()) {
+  if (getShowFullscreen() && isEnabled()) {
     setEnabled(false);
   }
+}
+
+void ImageQuantity::disableOtherCameraBillboardImages() {
+  if (!parentIsCameraView()) return;
+
+  for (auto& qp : parentStructureCameraView->floatingQuantities) {
+    ImageQuantity* other = dynamic_cast<ImageQuantity*>(qp.second.get());
+    if (other != nullptr && other != this && other->isEnabled() && other->getShowInCameraBillboard()) {
+      other->setEnabled(false);
+    }
+  }
+}
+
+void ImageQuantity::setEnabled(bool newEnabled) {
+  if (newEnabled == isEnabled()) return;
+  if (newEnabled) {
+    if (getShowFullscreen()) {
+      // if drawing fullscreen, disable anything else which was already drawing fullscreen
+      disableAllFullscreenArtists(this);
+    }
+    if (getShowInCameraBillboard()) {
+      // if drawing in a camera billboard, disable any other billboard image on the same camera
+      disableOtherCameraBillboardImages();
+    }
+  }
+  Quantity::setEnabled(newEnabled);
 }
 
 size_t ImageQuantity::nPix() { return dimX * dimY; }
@@ -65,8 +102,7 @@ size_t ImageQuantity::nPix() { return dimX * dimY; }
 void ImageQuantity::setShowFullscreen(bool newVal) {
   if (newVal && isEnabled()) {
     // if drawing fullscreen, disable anything else which was already drawing fullscreen
-    disableAllFullscreenArtists();
-    setEnabled(true);
+    disableAllFullscreenArtists(this);
   }
   isShowingFullscreen = newVal;
   requestRedraw();
@@ -81,6 +117,9 @@ bool ImageQuantity::getShowInImGuiWindow() { return isShowingImGuiWindow.get(); 
 
 void ImageQuantity::setShowInCameraBillboard(bool newVal) {
   if (!parentIsCameraView()) newVal = false; // don't allow setting to true if parent is not camera
+  if (newVal && isEnabled()) {
+    disableOtherCameraBillboardImages();
+  }
   isShowingCameraBillboard = newVal;
   requestRedraw();
 }
