@@ -17,7 +17,7 @@ FullscreenArtist::~FullscreenArtist() {
   // the weak handle will become invalid, let it get lazily delete at some later time
 }
 
-void disableAllFullscreenArtists() {
+void disableAllFullscreenArtists(FullscreenArtist* exclude) {
 
   // "erase-remove idiom"
   // (remove list entries for which the view weak_ptr has .expired() == true)
@@ -27,7 +27,9 @@ void disableAllFullscreenArtists() {
       existingFullscreenArtists.end());
 
   for (WeakHandle<FullscreenArtist>& a : existingFullscreenArtists) {
-    a.get().disableFullscreenDrawing();
+    if (&a.get() != exclude) {
+      a.get().disableFullscreenDrawing();
+    }
   }
 }
 

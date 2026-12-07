@@ -31,7 +31,7 @@ public:
   virtual void disableFullscreenDrawing() = 0;
 };
 
-// Ensure no artist is drawing fullscreen currently.
-void disableAllFullscreenArtists();
+// Ensure no artist (except an optional excluded one) is drawing fullscreen currently.
+void disableAllFullscreenArtists(FullscreenArtist* exclude = nullptr);
 
 } // namespace polyscope

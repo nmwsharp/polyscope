@@ -23,10 +23,6 @@ public:
 
   virtual std::string niceName() override;
 
-  // == Setters and getters
-
-  virtual void setEnabled(bool newEnabled) override;
-
 protected:
   // rendering internals
   std::shared_ptr<render::TextureBuffer> textureIntermediateRendered;

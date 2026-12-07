@@ -12,17 +12,22 @@ namespace polyscope {
 RenderImageQuantityBase::RenderImageQuantityBase(Structure& parent_, std::string name, size_t dimX_, size_t dimY_,
                                                  const std::vector<float>& depthData_,
                                                  const std::vector<glm::vec3>& normalData_, ImageOrigin imageOrigin_)
-    : FloatingQuantity(name, parent_),
-      depths(this, uniquePrefix() + "depths", std::vector<float>(depthData_)),
+    : FloatingQuantity(name, parent_), depths(this, uniquePrefix() + "depths", std::vector<float>(depthData_)),
       normals(this, uniquePrefix() + "normals", std::vector<glm::vec3>(normalData_)), dimX(dimX_), dimY(dimY_),
-      hasNormals(normalData_.size() > 0), imageOrigin(imageOrigin_),
-      material(uniquePrefix() + "material", "clay"), transparency(uniquePrefix() + "transparency", 1.0),
+      hasNormals(normalData_.size() > 0), imageOrigin(imageOrigin_), material(uniquePrefix() + "material", "clay"),
+      transparency(uniquePrefix() + "transparency", 1.0),
       allowFullscreenCompositing(uniquePrefix() + "allowFullscreenCompositing", false) {
   depths.setAsType(DeviceBufferType::Texture2d);
   depths.setTextureSize(dimX, dimY);
   if (hasNormals) {
     normals.setAsType(DeviceBufferType::Texture2d);
     normals.setTextureSize(dimX, dimY);
+  }
+
+  // If enabled=true was pulled from the PersistentValue cache, run the domination logic from setEnabled(true)
+  // (Quantity's base constructor cannot dispatch to our virtual override)
+  if (isEnabled() && !allowFullscreenCompositing.get()) {
+    disableAllFullscreenArtists(this);
   }
 
   requestRedraw();
@@ -147,10 +152,9 @@ void RenderImageQuantityBase::setEnabled(bool newEnabled) {
   if (newEnabled == isEnabled()) return;
   if (newEnabled == true && !allowFullscreenCompositing.get()) {
     // if drawing fullscreen, disable anything else which was already drawing fullscreen
-    disableAllFullscreenArtists();
+    disableAllFullscreenArtists(this);
   }
-  enabled = newEnabled;
-  requestRedraw();
+  Quantity::setEnabled(newEnabled);
 }
 
 RenderImageQuantityBase* RenderImageQuantityBase::setMaterial(std::string m) {
@@ -177,6 +181,9 @@ float RenderImageQuantityBase::getTransparency() { return transparency.get(); }
 
 RenderImageQuantityBase* RenderImageQuantityBase::setAllowFullscreenCompositing(bool newVal) {
   allowFullscreenCompositing = newVal;
+  if (!newVal && isEnabled()) {
+    disableAllFullscreenArtists(this);
+  }
   requestRedraw();
   return this;
 }
