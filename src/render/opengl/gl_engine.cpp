@@ -15,6 +15,7 @@
 
 // all the shaders
 #include "polyscope/render/opengl/shaders/common.h"
+#include "polyscope/render/opengl/shaders/compute_shaders.h"
 #include "polyscope/render/opengl/shaders/cylinder_shaders.h"
 #include "polyscope/render/opengl/shaders/gizmo_shaders.h"
 #include "polyscope/render/opengl/shaders/grid_shaders.h"
@@ -1215,9 +1216,26 @@ uint32_t GLFrameBuffer::getNativeBufferID() { return handle; }
 // =============================================================
 
 
+void GLShaderAttribute::clear() {
+  buff.reset();
+  sourceManagedBuffer = nullptr;
+}
+
+void GLShaderTexture::clear() {
+  isSet = false;
+  textureBuffer = nullptr;
+  textureBufferOwned.reset();
+  sourceManagedBuffer = nullptr;
+  attrBuffer.reset();
+  bufferTexBoundSize = 0;
+}
+
+void GLShaderTransformFeedback::clear() { buff.reset(); }
+
+
 GLCompiledProgram::GLCompiledProgram(const std::vector<ShaderStageSpecification>& stages, DrawMode dm) : drawMode(dm) {
 
-  // Collect attributes and uniforms from all of the shaders
+  // Collect attributes, uniforms, textures, and transform feedback outputs from all of the shaders
   for (const ShaderStageSpecification& s : stages) {
     for (ShaderSpecUniform u : s.uniforms) {
       addUniqueUniform(u);
@@ -1228,9 +1246,12 @@ GLCompiledProgram::GLCompiledProgram(const std::vector<ShaderStageSpecification>
     for (ShaderSpecTexture t : s.textures) {
       addUniqueTexture(t);
     }
+    for (ShaderSpecTransformFeedback tf : s.transformFeedbacks) {
+      addUniqueTransformFeedback(tf);
+    }
   }
 
-  if (attributes.size() == 0) {
+  if (attributes.size() == 0 && transformFeedbacks.empty()) {
     throw std::invalid_argument("Uh oh... GLProgram has no attributes");
   }
 
@@ -1304,6 +1325,17 @@ void GLCompiledProgram::compileGLProgram(const std::vector<ShaderStageSpecificat
   programHandle = glCreateProgram();
   for (ShaderHandle h : handles) {
     glAttachShader(programHandle, h);
+  }
+
+  // Register any transform feedback varyings before linking
+  if (!transformFeedbacks.empty()) {
+    std::vector<const char*> tfVaryings;
+    tfVaryings.reserve(transformFeedbacks.size());
+    for (const GLShaderTransformFeedback& tf : transformFeedbacks) {
+      tfVaryings.push_back(tf.name.c_str());
+    }
+    glTransformFeedbackVaryings(programHandle, static_cast<GLsizei>(tfVaryings.size()), tfVaryings.data(),
+                                GL_SEPARATE_ATTRIBS);
   }
 
   // Link the program
@@ -1395,20 +1427,33 @@ void GLCompiledProgram::addUniqueTexture(ShaderSpecTexture newTexture) {
     if (t.name == newTexture.name) {
 
       // if it occurs twice, confirm that the occurences match
-      if (t.type != newTexture.type) exception("texture " + t.name + " appears twice in program with different types");
+      if (t.type != newTexture.type || t.rawUIntView != newTexture.rawUIntView)
+        exception("texture " + t.name + " appears twice in program with different types");
 
       return;
     }
   }
-  textures.push_back(
-      GLShaderTexture{newTexture.name, newTexture.type, 777, false, nullptr, nullptr, 777, nullptr, nullptr, 0, 0, 0});
+  textures.push_back(GLShaderTexture{newTexture.name, newTexture.type, newTexture.rawUIntView, 777, false, nullptr,
+                                     nullptr, 777, nullptr, nullptr, 0, 0, 0});
+}
+
+void GLCompiledProgram::addUniqueTransformFeedback(ShaderSpecTransformFeedback newTF) {
+  for (GLShaderTransformFeedback& tf : transformFeedbacks) {
+    if (tf.name == newTF.name) {
+      if (tf.type != newTF.type || tf.allowRawBitCopy != newTF.allowRawBitCopy) {
+        exception("transform feedback " + tf.name + " appears twice in program with different types");
+      }
+      return;
+    }
+  }
+  transformFeedbacks.push_back(GLShaderTransformFeedback{newTF.name, newTF.type, newTF.allowRawBitCopy, 777, nullptr});
 }
 
 
 GLShaderProgram::GLShaderProgram(const std::shared_ptr<GLCompiledProgram>& compiledProgram_)
     : ShaderProgram(compiledProgram_->getDrawMode()), uniforms(compiledProgram_->getUniforms()),
       attributes(compiledProgram_->getAttributes()), textures(compiledProgram_->getTextures()),
-      compiledProgram(compiledProgram_) {
+      transformFeedbacks(compiledProgram_->getTransformFeedbacks()), compiledProgram(compiledProgram_) {
 
   // Create a VAO
   glGenVertexArrays(1, &vaoHandle);
@@ -1452,6 +1497,20 @@ void GLShaderProgram::createBuffers() {
       if (t.location != -1) {
         glUniform1i(t.location, t.index);
       }
+    }
+  }
+
+  // Assign sequential transform feedback binding indices
+  if (!transformFeedbacks.empty()) {
+    GLint maxTFBuffers = 0;
+    glGetIntegerv(GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS, &maxTFBuffers);
+    if (static_cast<int>(transformFeedbacks.size()) > maxTFBuffers) {
+      throw std::invalid_argument("Attempted to use more transform feedback outputs than supported (" +
+                                  std::to_string(maxTFBuffers) + ").");
+    }
+    uint32_t iTF = 0;
+    for (GLShaderTransformFeedback& tf : transformFeedbacks) {
+      tf.index = iTF++;
     }
   }
 
@@ -2222,30 +2281,6 @@ void GLShaderProgram::setTextureFromAttributeBuffer(std::string name, std::share
     throw std::invalid_argument("Bad attribute buffer in setTextureFromAttributeBuffer()");
   }
 
-  // Use 1-component 32-bit formats (strictly OpenGL 3.3 core everywhere, GL_RGB32F TBOs require GL 4.0).
-  GLenum texFormat = GL_R32F;
-  switch (engineExtBuff->getType()) {
-  case RenderDataType::Float:
-  case RenderDataType::Vector2Float:
-  case RenderDataType::Vector3Float:
-  case RenderDataType::Vector4Float:
-  case RenderDataType::Matrix44Float:
-    texFormat = GL_R32F;
-    break;
-  case RenderDataType::Int:
-  case RenderDataType::Vector2Int:
-  case RenderDataType::Vector3Int:
-  case RenderDataType::Vector4Int:
-    texFormat = GL_R32I;
-    break;
-  case RenderDataType::UInt:
-  case RenderDataType::Vector2UInt:
-  case RenderDataType::Vector3UInt:
-  case RenderDataType::Vector4UInt:
-    texFormat = GL_R32UI;
-    break;
-  }
-
   for (GLShaderTexture& t : textures) {
     if (t.name != name || t.location == -1) continue;
 
@@ -2254,11 +2289,41 @@ void GLShaderProgram::setTextureFromAttributeBuffer(std::string name, std::share
                                   shaderTextureTypeName(t.type) + " (expected TextureBuffer)");
     }
 
+    // Use 1-component 32-bit formats (strictly OpenGL 3.3 core everywhere, GL_RGB32F TBOs require GL 4.0).
+    GLenum texFormat = 0;
+    if (t.rawUIntView) {
+      // Raw 32-bit word view (usamplerBuffer): always bind as GL_R32UI regardless of the buffer's element type.
+      texFormat = GL_R32UI;
+    } else {
+      switch (engineExtBuff->getType()) {
+      case RenderDataType::Float:
+      case RenderDataType::Vector2Float:
+      case RenderDataType::Vector3Float:
+      case RenderDataType::Vector4Float:
+      case RenderDataType::Matrix44Float:
+        texFormat = GL_R32F;
+        break;
+      case RenderDataType::Int:
+      case RenderDataType::Vector2Int:
+      case RenderDataType::Vector3Int:
+      case RenderDataType::Vector4Int:
+        texFormat = GL_R32I;
+        break;
+      case RenderDataType::UInt:
+      case RenderDataType::Vector2UInt:
+      case RenderDataType::Vector3UInt:
+      case RenderDataType::Vector4UInt:
+        texFormat = GL_R32UI;
+        break;
+      }
+    }
+
     if (t.bufferTexHandle == 0) {
       glGenTextures(1, &t.bufferTexHandle);
     }
     glBindTexture(GL_TEXTURE_BUFFER, t.bufferTexHandle);
     glTexBuffer(GL_TEXTURE_BUFFER, texFormat, engineExtBuff->getHandle());
+    glBindTexture(GL_TEXTURE_BUFFER, 0);
     checkGLError();
 
     t.attrBuffer = engineExtBuff;
@@ -2311,6 +2376,49 @@ void GLShaderProgram::setTextureFromColormap(std::string name, const std::string
   }
 
   throw std::invalid_argument("No texture with name " + name);
+}
+
+bool GLShaderProgram::hasTransformFeedback(std::string name) {
+  for (const GLShaderTransformFeedback& tf : transformFeedbacks) {
+    if (tf.name == name) return true;
+  }
+  return false;
+}
+
+void GLShaderProgram::setTransformFeedbackBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer) {
+  std::shared_ptr<GLAttributeBuffer> engineExtBuff = std::dynamic_pointer_cast<GLAttributeBuffer>(externalBuffer);
+  if (!engineExtBuff) {
+    throw std::invalid_argument("Bad attribute buffer in setTransformFeedbackBuffer()");
+  }
+
+  for (GLShaderTransformFeedback& tf : transformFeedbacks) {
+    if (tf.name != name) continue;
+
+    if (!tf.allowRawBitCopy && (engineExtBuff->getType() != tf.type || engineExtBuff->getArrayCount() != 1)) {
+      throw std::invalid_argument("Tried to bind attribute buffer of type " +
+                                  renderDataTypeName(engineExtBuff->getType()) + " to transform feedback output " +
+                                  name + " (expected " + renderDataTypeName(tf.type) + ")");
+    }
+
+    tf.buff = engineExtBuff;
+    return;
+  }
+
+  throw std::invalid_argument("No transform feedback output with name " + name);
+}
+
+void GLShaderProgram::clearBindings() {
+  for (GLShaderAttribute& a : attributes) {
+    a.clear();
+  }
+  for (GLShaderTexture& t : textures) {
+    t.clear();
+  }
+  for (GLShaderTransformFeedback& tf : transformFeedbacks) {
+    tf.clear();
+  }
+  indexBuffer.reset();
+  indexSourceManagedBuffer = nullptr;
 }
 
 void GLShaderProgram::setIndex(std::shared_ptr<AttributeBuffer> externalBuffer) {
@@ -2403,6 +2511,25 @@ void GLShaderProgram::validateData() {
     }
   }
 
+  // Check transform feedback outputs
+  for (const GLShaderTransformFeedback& tf : transformFeedbacks) {
+    if (!tf.buff) {
+      throw std::invalid_argument("Transform feedback output " + tf.name + " has no buffer attached");
+    }
+    if (!tf.buff->isSet()) {
+      throw std::invalid_argument("Transform feedback output " + tf.name + " buffer has not been allocated");
+    }
+    size_t requiredBytes = static_cast<size_t>(drawCount) * static_cast<size_t>(sizeInBytes(tf.type));
+    size_t availableBytes = static_cast<size_t>(tf.buff->getBufferSize()) *
+                            static_cast<size_t>(sizeInBytes(tf.buff->getType())) *
+                            static_cast<size_t>(tf.buff->getArrayCount());
+    if (drawCount != INVALID_IND_32 && availableBytes < requiredBytes) {
+      throw std::invalid_argument("Transform feedback output " + tf.name + " buffer is too small (" +
+                                  std::to_string(availableBytes) + " bytes < " + std::to_string(requiredBytes) +
+                                  " required bytes)");
+    }
+  }
+
   // Check index (if applicable)
   if (useIndex && !indexBuffer) {
     throw std::invalid_argument("Index buffer has not been filled");
@@ -2488,6 +2615,34 @@ void GLShaderProgram::draw() {
 
   activateTextures();
 
+  bool useTF = !transformFeedbacks.empty();
+  if (useTF) {
+    if (drawCount == 0) {
+      return;
+    }
+    GLenum tfPrimMode = GL_POINTS;
+    switch (drawMode) {
+    case DrawMode::Points:
+      tfPrimMode = GL_POINTS;
+      break;
+    case DrawMode::Lines:
+      tfPrimMode = GL_LINES;
+      break;
+    case DrawMode::Triangles:
+      tfPrimMode = GL_TRIANGLES;
+      break;
+    default:
+      exception("Transform feedback is only supported for Points, Lines, or Triangles draw modes");
+    }
+
+    for (const GLShaderTransformFeedback& tf : transformFeedbacks) {
+      size_t rangeBytes = static_cast<size_t>(drawCount) * static_cast<size_t>(sizeInBytes(tf.type));
+      glBindBufferRange(GL_TRANSFORM_FEEDBACK_BUFFER, tf.index, tf.buff->getHandle(), 0, rangeBytes);
+    }
+    glEnable(GL_RASTERIZER_DISCARD);
+    glBeginTransformFeedback(tfPrimMode);
+  }
+
   switch (drawMode) {
   case DrawMode::Points:
     glDrawArrays(GL_POINTS, 0, drawCount);
@@ -2525,6 +2680,22 @@ void GLShaderProgram::draw() {
   case DrawMode::TriangleStripInstanced:
     glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, drawCount, instanceCount);
     break;
+  }
+
+  if (useTF) {
+    glEndTransformFeedback();
+    glDisable(GL_RASTERIZER_DISCARD);
+
+    // Unbind TF outputs and buffer textures so subsequent draws cannot alias them
+    for (const GLShaderTransformFeedback& tf : transformFeedbacks) {
+      glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, tf.index, 0);
+    }
+    for (const GLShaderTexture& t : textures) {
+      if (t.location == -1 || t.type != ShaderTextureType::TextureBuffer) continue;
+      glActiveTexture(GL_TEXTURE0 + t.index);
+      glBindTexture(GL_TEXTURE_BUFFER, 0);
+    }
+    glBindVertexArray(0);
   }
 
   if (usePrimitiveRestart) {
@@ -2941,6 +3112,7 @@ void GLEngine::populateDefaultShadersAndRules() {
   registerShaderProgram("DEPTH_TO_MASK", {TEXTURE_DRAW_VERT_SHADER, DEPTH_TO_MASK}, DrawMode::Triangles);
   registerShaderProgram("SCALAR_TEXTURE_COLORMAP", {TEXTURE_DRAW_VERT_SHADER, SCALAR_TEXTURE_COLORMAP}, DrawMode::Triangles);
   registerShaderProgram("BLUR_RGB", {TEXTURE_DRAW_VERT_SHADER, BLUR_RGB}, DrawMode::Triangles);
+  registerShaderProgram("GATHER_INDEXED_BUFFER", {GATHER_INDEXED_BUFFER_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("TRANSFORMATION_GIZMO_ROT", {TRANSFORMATION_GIZMO_ROT_VERT, TRANSFORMATION_GIZMO_ROT_FRAG}, DrawMode::Triangles);
 
   // === Load rules
@@ -3073,7 +3245,56 @@ void GLEngine::populateDefaultShadersAndRules() {
 };
 
 
+// === On-device compute helpers
+
+void GLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src,
+                                            std::shared_ptr<AttributeBuffer> indices,
+                                            std::shared_ptr<AttributeBuffer> dst, size_t nIndices) {
+  if (!src || !indices || !dst) {
+    exception("gatherIndexedAttributeBuffer(): null buffer");
+  }
+  if (src->getType() != dst->getType() || src->getArrayCount() != dst->getArrayCount()) {
+    exception("gatherIndexedAttributeBuffer(): src and dst attribute buffers must have matching type and array count");
+  }
+  if (indices->getType() != RenderDataType::UInt || indices->getArrayCount() != 1) {
+    exception("gatherIndexedAttributeBuffer(): index buffer must have type UInt and arrayCount 1");
+  }
+
+  if (!dst->isSet() || dst->getBufferSize() < nIndices) {
+    dst->setBufferSize(nIndices);
+  }
+  if (nIndices == 0) {
+    return;
+  }
+
+  if (!src->isSet() || !indices->isSet()) {
+    exception("gatherIndexedAttributeBuffer(): src and indices buffers must be populated");
+  }
+  if (indices->getBufferSize() < nIndices) {
+    exception("gatherIndexedAttributeBuffer(): index buffer is smaller than nIndices");
+  }
+
+  size_t elemBytes = static_cast<size_t>(sizeInBytes(src->getType())) * static_cast<size_t>(src->getArrayCount());
+  int wordsPerElem = static_cast<int>(elemBytes / 4);
+  size_t totalWords = nIndices * static_cast<size_t>(wordsPerElem);
+
+  if (!gatherIndexedBufferProgram) {
+    gatherIndexedBufferProgram = std::dynamic_pointer_cast<GLShaderProgram>(
+        requestShader("GATHER_INDEXED_BUFFER", {"GLSL_VERSION"}, ShaderReplacementDefaults::None));
+  }
+
+  gatherIndexedBufferProgram->setUniform("u_wordsPerElem", wordsPerElem);
+  gatherIndexedBufferProgram->setTextureFromAttributeBuffer("t_source", src);
+  gatherIndexedBufferProgram->setTextureFromAttributeBuffer("t_indices", indices);
+  gatherIndexedBufferProgram->setTransformFeedbackBuffer("outWord", dst);
+  gatherIndexedBufferProgram->setDrawCount(static_cast<uint32_t>(totalWords));
+  gatherIndexedBufferProgram->draw();
+  gatherIndexedBufferProgram->clearBindings();
+}
+
 void GLEngine::freeAllOwnedResources() {
+
+  gatherIndexedBufferProgram.reset();
 
   registeredShaderPrograms.clear();
   registeredShaderRules.clear();

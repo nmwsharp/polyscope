@@ -52,12 +52,9 @@ protected:
   bool dataGetsComputed;             // if true, the value gets computed on-demand by calling computeFunc()
   std::function<void()> computeFunc; // (optional) callback which populates the buffer
 
-  bool hostBufferValid;   // true if host-side data is current
-  bool deviceBufferValid; // true if device-side buffer matches current host data
-
-  // True if all registered indexed views are consistent with the current source data.
-  // Gets marked as false whenever the source data changes on the host or device, until the indexed views are updated
-  bool indexedViewsValid = true;
+  bool hostBufferValid;          // true if host-side data is current
+  bool deviceBufferValid;        // true if device-side buffer is allocated and holds current data
+  bool indexedViewsValid = true; // true if all indexed views are up to date with current data
 
   // Explicit size and capacity.
   // Invariant: when hostBufferValid, data.size() == managedCapacity (the vector is always kept at full
@@ -192,8 +189,9 @@ public:
 
 
   // Copy newData into the host buffer. Errors if newData.size() > capacity() — call resize() or
-  // setCapacity() first if needed. Does not change capacity. Automatically syncs to any allocated
-  // device buffers and triggers a redraw. Prefer this over setHostValue() for bulk writes.
+  // setCapacity() first if needed. Does not change capacity. Marks any allocated device buffers
+  // and indexed views as needing lazy sync on the next draw, and triggers a redraw. Prefer this
+  // over setHostValue() for bulk writes.
   void setDataHost(const std::vector<T>& newData);
 
   // Returns a full copy of the host data, populating it from device if needed.
@@ -287,10 +285,9 @@ public:
   // by ShaderProgram::draw() just before the draw call. External writes to the GPU buffer (via
   // markRenderAttributeBufferUpdated()) invalidate the host copy until ensureHostBufferPopulated() is called.
 
-  // Get a reference to the underlying GPU-side attribute buffer
-  // Once this reference is created, it will always be immediately updated to reflect any external changes to the
-  // data. (note that if you write to this buffer externally, you MUST call markRenderAttributeBufferUpdated()
-  // below)
+  // Get a reference to the underlying GPU-side attribute buffer.
+  // Once this reference is created, it will be lazily kept up to date with any host-side changes before drawing.
+  // (Note that if you write to this buffer externally, you MUST call markRenderAttributeBufferUpdated() below.)
   std::shared_ptr<render::AttributeBuffer> getRenderAttributeBuffer();
 
   // Tell Polyscope that you wrote updated data into the render buffer. This MUST be called after externally writing
@@ -304,25 +301,27 @@ public:
 
 
 protected:
-
   // Override invalidateHostBuffer to also clear the typed data vector.
   void invalidateHostBuffer();
 
+  // Sync host data to any allocated device buffer without updating indexed views.
+  // TODO: revisit this helper split (and indexed-view updating in syncToDeviceIfNeeded) once
+  // dependency tracking is implemented, as that may give us cleaner options.
+  void syncDeviceBufferIfNeeded();
+
   // == Internal representation of indexed views
-  // NOTE: this seems like a problem, we are storing pointers as keys in a cache. Here, it works out because if the
-  // key ptr becomes invalid, the value weak_ptr must also be invalid, and we check that before dereferencing the
-  // key.
+  // NOTE: we store raw pointers to the index ManagedBuffer as cache keys. This works because if the
+  // index buffer is deleted, any ShaderProgram referencing the corresponding viewBuffer is also deleted,
+  // expiring the weak_ptr before we ever dereference `indices`.
   std::vector<std::tuple<render::ManagedBuffer<uint32_t>*, std::weak_ptr<render::AttributeBuffer>>>
       existingIndexedViews;
+  void updateIndexedView(ManagedBuffer<uint32_t>& indices, std::shared_ptr<render::AttributeBuffer> viewBuffer);
   void updateIndexedViews();
   void removeDeletedIndexedViews();
   void invalidateIndexedViews();
 
   enum class CanonicalDataSource { HostData = 0, NeedsCompute, RenderBuffer };
   CanonicalDataSource currentCanonicalDataSource();
-
-  // TODO: add direct GPU-side indexed copy support using a transform-feedback/compute shader program.
-  std::shared_ptr<render::ShaderProgram> bufferIndexCopyProgram;
 
 private:
   template <typename U>
@@ -341,8 +340,6 @@ private:
 
 // == Manage a store of all registered managed buffers
 
-// These registries are set up to be static: once a buffer is added it is never removed.
-
 // Helper class representing a map [name] --> [buffer]
 template <typename T>
 struct ManagedBufferMap {
@@ -358,7 +355,6 @@ public:
 
 private:
   // the actual store
-  // NOTE: we do NOT support removal
   std::vector<ManagedBuffer<T>*> allBuffers;
 };
 

@@ -153,6 +153,9 @@ TEST_F(PolyscopeTest, ManagedBufferLazyCompute) {
 }
 
 TEST_F(PolyscopeTest, ManagedBufferIndexedViews) {
+
+  // NOTE: this also exercises the openGL vertex transform feedback functionality
+
   polyscope::render::ManagedBuffer<float> src(nullptr, "idx_src", std::vector<float>{10.f, 20.f, 30.f, 40.f});
   polyscope::render::ManagedBuffer<uint32_t> indices(nullptr, "idx_ind", std::vector<uint32_t>{3, 1, 0, 1});
 
@@ -161,14 +164,40 @@ TEST_F(PolyscopeTest, ManagedBufferIndexedViews) {
   // Indexed render buffer is cached and updated lazily on sync
   auto viewBuf = src.getIndexedRenderAttributeBuffer(indices);
   EXPECT_EQ(src.getIndexedRenderAttributeBuffer(indices), viewBuf);
+  if (testBackend != "openGL_mock") {
+    EXPECT_EQ(viewBuf->getDataRange_float(0, 4), (std::vector<float>{40.f, 20.f, 10.f, 20.f}));
+  }
 
   src.setDataHost({1.f, 2.f, 3.f, 4.f});
   src.syncToDeviceIfNeeded();
   EXPECT_EQ(src.getIndexedDataCopy(indices), (std::vector<float>{4.f, 2.f, 1.f, 2.f}));
+  if (testBackend != "openGL_mock") {
+    EXPECT_EQ(viewBuf->getDataRange_float(0, 4), (std::vector<float>{4.f, 2.f, 1.f, 2.f}));
+  }
 
   // Shrinking indices within capacity should only gather up to indices.size()
   EXPECT_FALSE(indices.resize(2));
   EXPECT_EQ(src.getIndexedDataCopy(indices), (std::vector<float>{4.f, 2.f}));
+
+  // Multi-word type (vec3), device-only update (no CPU readback), and empty index buffer
+  polyscope::render::ManagedBuffer<glm::vec3> vecSrc(
+      nullptr, "idx_vec3_src", std::vector<glm::vec3>{{1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}, {7.f, 8.f, 9.f}});
+  polyscope::render::ManagedBuffer<uint32_t> vecInds(nullptr, "idx_vec3_ind", std::vector<uint32_t>{2, 0, 1});
+  auto vecView = vecSrc.getIndexedRenderAttributeBuffer(vecInds);
+  if (testBackend != "openGL_mock") {
+    EXPECT_EQ(vecView->getDataRange_vec3(0, 3),
+              (std::vector<glm::vec3>{{7.f, 8.f, 9.f}, {1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}}));
+
+    vecSrc.getRenderAttributeBuffer()->setData(
+        std::vector<glm::vec3>{{10.f, 11.f, 12.f}, {13.f, 14.f, 15.f}, {16.f, 17.f, 18.f}});
+    vecSrc.markRenderAttributeBufferUpdated();
+    vecSrc.syncToDeviceIfNeeded();
+    EXPECT_NE(vecSrc.summaryString().find("hostValid: F"), std::string::npos);
+    EXPECT_EQ(vecView->getDataRange_vec3(0, 3),
+              (std::vector<glm::vec3>{{16.f, 17.f, 18.f}, {10.f, 11.f, 12.f}, {13.f, 14.f, 15.f}}));
+  }
+  polyscope::render::ManagedBuffer<uint32_t> emptyInds(nullptr, "idx_empty_ind", std::vector<uint32_t>{});
+  EXPECT_NO_THROW(vecSrc.getIndexedRenderAttributeBuffer(emptyInds));
 }
 
 TEST_F(PolyscopeTest, ManagedBufferTextures) {

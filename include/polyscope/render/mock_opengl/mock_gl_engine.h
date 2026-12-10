@@ -355,6 +355,10 @@ public:
   void setTextureFromAttributeBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer,
                                      ManagedBufferBase* source = nullptr) override;
 
+  // Transform feedback outputs
+  bool hasTransformFeedback(std::string name) override;
+  void setTransformFeedbackBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer) override;
+
   // ManagedBuffer source registration
 
   // Draw!
@@ -474,6 +478,10 @@ public:
   virtual void applyTransparencySettings() override;
 
   virtual void setFrontFaceCCW(bool newVal) override;
+
+  // === On-device compute helpers
+  void gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indices,
+                                    std::shared_ptr<AttributeBuffer> dst, size_t nIndices) override;
 
 protected:
   // Helpers

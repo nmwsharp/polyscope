@@ -23,6 +23,7 @@ list (APPEND BACKEND_SRCS
     render/opengl/gl_engine_egl.cpp
     render/mock_opengl/mock_gl_engine.cpp
     render/opengl/shaders/texture_draw_shaders.cpp
+    render/opengl/shaders/compute_shaders.cpp
     render/opengl/shaders/lighting_shaders.cpp
     render/opengl/shaders/grid_shaders.cpp
     render/opengl/shaders/ground_plane_shaders.cpp

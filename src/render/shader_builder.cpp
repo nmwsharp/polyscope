@@ -158,7 +158,8 @@ applyShaderReplacements(const std::vector<ShaderStageSpecification>& stages,
 
 
     // create a new specification, which is identical except for the replaced source text
-    ShaderStageSpecification newStage{stage.stage, replacedUniforms, replacedAttributes, replacedTextures, resultText};
+    ShaderStageSpecification newStage{stage.stage,      replacedUniforms,         replacedAttributes,
+                                      replacedTextures, stage.transformFeedbacks, resultText};
     replacedStages.push_back(newStage);
   }
 
