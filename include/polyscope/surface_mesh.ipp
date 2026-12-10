@@ -67,7 +67,6 @@ void SurfaceMesh::updateVertexPositions(const V& newPositions) {
   vertexPositions.resize(d.size());
   vertexPositions.setDataHost(d);
   vertexPositions.markHostBufferUpdated();
-  recomputeGeometryIfPopulated();
 }
 
 

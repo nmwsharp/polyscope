@@ -228,7 +228,12 @@ void SlicePlane::createVolumeSliceProgram() {
   render::engine->setMaterial(*volumeInspectProgram, meshToInspect->getMaterial());
 }
 
-void SlicePlane::resetVolumeSliceProgram() { volumeInspectProgram.reset(); }
+void SlicePlane::resetVolumeSliceProgram() {
+  volumeInspectProgram.reset();
+  for (int i = 0; i < 4; i++) {
+    slicePosArr[i].reset();
+  }
+}
 
 void SlicePlane::setSliceAttributes(render::ShaderProgram& p) {
   VolumeMesh* meshToInspect = polyscope::getVolumeMesh(inspectedMeshName);
@@ -251,10 +256,15 @@ void SlicePlane::setSliceAttributes(render::ShaderProgram& p) {
     sliceBufferArr[i].markHostBufferUpdated();
   }
 
-  p.setAttribute("a_slice_1", meshToInspect->vertexPositions.getIndexedRenderAttributeBuffer(sliceBufferArr[0]), &meshToInspect->vertexPositions);
-  p.setAttribute("a_slice_2", meshToInspect->vertexPositions.getIndexedRenderAttributeBuffer(sliceBufferArr[1]), &meshToInspect->vertexPositions);
-  p.setAttribute("a_slice_3", meshToInspect->vertexPositions.getIndexedRenderAttributeBuffer(sliceBufferArr[2]), &meshToInspect->vertexPositions);
-  p.setAttribute("a_slice_4", meshToInspect->vertexPositions.getIndexedRenderAttributeBuffer(sliceBufferArr[3]), &meshToInspect->vertexPositions);
+  for (int i = 0; i < 4; i++) {
+    slicePosArr[i].reset(new render::ManagedBuffer<glm::vec3>(
+        nullptr, uniquePrefix() + "slicePos" + std::to_string(i),
+        render::gatherFrom(meshToInspect->vertexPositions, sliceBufferArr[i])));
+  }
+  p.setAttribute("a_slice_1", *slicePosArr[0]);
+  p.setAttribute("a_slice_2", *slicePosArr[1]);
+  p.setAttribute("a_slice_3", *slicePosArr[2]);
+  p.setAttribute("a_slice_4", *slicePosArr[3]);
 }
 
 void SlicePlane::drawGeometry() {

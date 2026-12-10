@@ -42,6 +42,11 @@ public:
   virtual void createProgram() override;
 
   void buildNodeInfoGUI(size_t vInd) override;
+
+protected:
+  // Transient gathered buffers for rendering
+  render::ManagedBuffer<glm::vec3> edgeTailColors;
+  render::ManagedBuffer<glm::vec3> edgeTipColors;
 };
 
 // ========================================================

@@ -62,14 +62,17 @@ std::string VolumeMeshScalarQuantity::niceName() { return name + " (" + definedO
 VolumeMeshVertexScalarQuantity::VolumeMeshVertexScalarQuantity(std::string name, const std::vector<float>& values_,
                                                                VolumeMesh& mesh_, DataType dataType_)
     : VolumeMeshScalarQuantity(name, mesh_, "vertex", values_, dataType_), levelSetValue(0), isDrawingLevelSet(false),
-      showQuantity(this)
+      showQuantity(this),
+      triangleVertexValues(this, uniquePrefix() + "triangleVertexValues",
+                           render::gatherFrom(values, parent.triangleVertexInds))
 
 {
   parent.refreshVolumeMeshListeners(); // just in case this quantity is being drawn
 }
 void VolumeMeshVertexScalarQuantity::fillLevelSetData(render::ShaderProgram& p) {
 
-  // TODO refactor to use new attribute buffers
+  // TODO refactor to use ManagedBuffers / gatherFrom (once refactored, VolumeMesh::geometryChanged()
+  // will no longer need to call Structure::refresh())
 
   parent.vertexPositions.ensureHostBufferPopulated();
   values.ensureHostBufferPopulated();
@@ -259,7 +262,7 @@ void VolumeMeshVertexScalarQuantity::createProgram() {
 
   // Fill color buffers
   parent.fillGeometryBuffers(*program);
-  program->setAttribute("a_value", values.getIndexedRenderAttributeBuffer(parent.triangleVertexInds), &values);
+  program->setAttribute("a_value", triangleVertexValues);
   program->setTextureFromColormap("t_colormap", cMap.get());
   render::engine->setMaterial(*program, parent.getMaterial());
 }
@@ -331,9 +334,9 @@ void VolumeMeshVertexScalarQuantity::buildVertexInfoGUI(size_t vInd) {
 
 VolumeMeshCellScalarQuantity::VolumeMeshCellScalarQuantity(std::string name, const std::vector<float>& values_,
                                                            VolumeMesh& mesh_, DataType dataType_)
-    : VolumeMeshScalarQuantity(name, mesh_, "cell", values_, dataType_)
-
-{}
+    : VolumeMeshScalarQuantity(name, mesh_, "cell", values_, dataType_),
+      triangleCellValues(this, uniquePrefix() + "triangleCellValues",
+                         render::gatherFrom(values, parent.triangleCellInds)) {}
 
 void VolumeMeshCellScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -351,7 +354,7 @@ void VolumeMeshCellScalarQuantity::createProgram() {
 
   // Fill color buffers
   parent.fillGeometryBuffers(*program);
-  program->setAttribute("a_value", values.getIndexedRenderAttributeBuffer(parent.triangleCellInds), &values);
+  program->setAttribute("a_value", triangleCellValues);
   program->setTextureFromColormap("t_colormap", cMap.get());
   render::engine->setMaterial(*program, parent.getMaterial());
 }

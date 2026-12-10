@@ -102,7 +102,12 @@ SparseVolumeGridNodeScalarQuantity::SparseVolumeGridNodeScalarQuantity(std::stri
                                                                        DataType dataType_)
     : SparseVolumeGridScalarQuantity(
           name, grid, "node", grid.canonicalizeNodeValueArray(name, nodeIndices, nodeValues, nodeIndicesAreCanonical),
-          dataType_) {}
+          dataType_) {
+  for (int c = 0; c < 8; c++) {
+    cornerValues[c].reset(new render::ManagedBuffer<float>(
+        this, uniquePrefix() + "cornerValues" + std::to_string(c), render::gatherFrom(values, parent.cornerNodeInds[c])));
+  }
+}
 
 void SparseVolumeGridNodeScalarQuantity::createProgram() {
 
@@ -120,8 +125,7 @@ void SparseVolumeGridNodeScalarQuantity::createProgram() {
 
   parent.setCellGeometryAttributes(*program);
   for (int c = 0; c < 8; c++) {
-    program->setAttribute("a_nodeValue" + std::to_string(c),
-                          values.getIndexedRenderAttributeBuffer(parent.cornerNodeInds[c]), &values);
+    program->setAttribute("a_nodeValue" + std::to_string(c), *cornerValues[c]);
   }
   program->setTextureFromColormap("t_colormap", cMap.get());
   render::engine->setMaterial(*program, parent.getMaterial());

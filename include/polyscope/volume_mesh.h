@@ -82,6 +82,12 @@ public:
   render::ManagedBuffer<glm::vec3> faceNormals;
   render::ManagedBuffer<glm::vec3> cellCenters;
 
+  // Transient gathered buffers for rendering, lazily gathered on GPU from the canonical buffers above
+  render::ManagedBuffer<glm::vec3> triangleVertexPositions;
+  render::ManagedBuffer<glm::vec3> triangleFaceNormals;
+  render::ManagedBuffer<glm::vec3> triangleCellCenters;
+  render::ManagedBuffer<float> triangleFaceTypes;
+
   // === Quantity-related
   // clang-format off
 
@@ -211,7 +217,6 @@ private:
   void prepare();
   void preparePick();
   void geometryChanged();
-  void recomputeGeometryIfPopulated();
 
   // Picking-related
   // Order of indexing: vertices, cells

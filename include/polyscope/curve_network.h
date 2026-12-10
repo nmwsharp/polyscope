@@ -74,6 +74,10 @@ public:
   // internally-computed geometry
   render::ManagedBuffer<glm::vec3> edgeCenters;
 
+  // Transient gathered buffers for rendering, lazily gathered on GPU from nodePositions
+  render::ManagedBuffer<glm::vec3> edgeTailPositions;
+  render::ManagedBuffer<glm::vec3> edgeTipPositions;
+
   // === Quantities
 
   // Scalars
@@ -189,7 +193,6 @@ private:
   void prepare();
   void preparePick();
 
-  void recomputeGeometryIfPopulated();
   float computeNodeRadiusMultiplierUniform();
   float computeEdgeRadiusMultiplierUniform();
 

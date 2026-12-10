@@ -39,7 +39,9 @@ void CurveNetworkColorQuantity::draw() {
 
 CurveNetworkNodeColorQuantity::CurveNetworkNodeColorQuantity(std::string name, std::vector<glm::vec3> values_,
                                                              CurveNetwork& network_)
-    : CurveNetworkColorQuantity(name, network_, "node", values_) {}
+    : CurveNetworkColorQuantity(name, network_, "node", values_),
+      edgeTailColors(this, uniquePrefix() + "edgeTailColors", render::gatherFrom(colors, parent.edgeTailInds)),
+      edgeTipColors(this, uniquePrefix() + "edgeTipColors", render::gatherFrom(colors, parent.edgeTipInds)) {}
 
 void CurveNetworkNodeColorQuantity::createProgram() {
 
@@ -74,8 +76,8 @@ void CurveNetworkNodeColorQuantity::createProgram() {
   }
 
   { // Fill edge color buffers
-    edgeProgram->setAttribute("a_color_tail", colors.getIndexedRenderAttributeBuffer(parent.edgeTailInds), &colors);
-    edgeProgram->setAttribute("a_color_tip", colors.getIndexedRenderAttributeBuffer(parent.edgeTipInds), &colors);
+    edgeProgram->setAttribute("a_color_tail", edgeTailColors);
+    edgeProgram->setAttribute("a_color_tip", edgeTipColors);
   }
 
   render::engine->setMaterial(*nodeProgram, parent.getMaterial());
@@ -110,7 +112,9 @@ void CurveNetworkColorQuantity::refresh() {
 CurveNetworkEdgeColorQuantity::CurveNetworkEdgeColorQuantity(std::string name, std::vector<glm::vec3> values_,
                                                              CurveNetwork& network_)
     : CurveNetworkColorQuantity(name, network_, "edge", values_),
-      nodeAverageColors(this, uniquePrefix() + "#nodeAverageColors", std::vector<glm::vec3>{}) {}
+      nodeAverageColors(this, uniquePrefix() + "#nodeAverageColors",
+                        std::bind(&CurveNetworkEdgeColorQuantity::updateNodeAverageColors, this),
+                        {&colors, &parent.edgeTailInds, &parent.edgeTipInds}) {}
 
 void CurveNetworkEdgeColorQuantity::createProgram() {
 
@@ -140,8 +144,6 @@ void CurveNetworkEdgeColorQuantity::createProgram() {
   parent.fillNodeGeometryBuffers(*nodeProgram);
 
   { // Fill node color buffers
-    // Compute an average color at each node
-    updateNodeAverageColors();
     nodeProgram->setAttribute("a_color", nodeAverageColors);
   }
 
@@ -158,7 +160,6 @@ void CurveNetworkEdgeColorQuantity::updateNodeAverageColors() {
   parent.edgeTipInds.ensureHostBufferPopulated();
   colors.ensureHostBufferPopulated();
   nodeAverageColors.resize(parent.nNodes());
-  nodeAverageColors.ensureHostBufferPopulated();
 
   // initialize to zero before accumulation
   for (size_t iN = 0; iN < parent.nNodes(); iN++) nodeAverageColors.setHostValue(iN, glm::vec3{0., 0., 0.});

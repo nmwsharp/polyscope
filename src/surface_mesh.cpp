@@ -46,15 +46,21 @@ baryCoord(              this, uniquePrefix() + "baryCoord"),
 edgeIsReal(             this, uniquePrefix() + "edgeIsReal"),
 
 // other internally-computed geometry
-faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&SurfaceMesh::computeFaceNormals, this)),
-faceCenters(            this, uniquePrefix() + "faceCenters",         std::bind(&SurfaceMesh::computeFaceCenters, this)),
-faceAreas(              this, uniquePrefix() + "faceAreas",           std::bind(&SurfaceMesh::computeFaceAreas, this)),
-vertexNormals(          this, uniquePrefix() + "vertexNormals",       std::bind(&SurfaceMesh::computeVertexNormals, this)),
-vertexAreas(            this, uniquePrefix() + "vertexAreas",         std::bind(&SurfaceMesh::computeVertexAreas, this)),
+faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&SurfaceMesh::computeFaceNormals, this), {&vertexPositions}),
+faceCenters(            this, uniquePrefix() + "faceCenters",         std::bind(&SurfaceMesh::computeFaceCenters, this), {&vertexPositions}),
+faceAreas(              this, uniquePrefix() + "faceAreas",           std::bind(&SurfaceMesh::computeFaceAreas, this), {&vertexPositions}),
+vertexNormals(          this, uniquePrefix() + "vertexNormals",       std::bind(&SurfaceMesh::computeVertexNormals, this), {&faceNormals, &faceAreas}),
+vertexAreas(            this, uniquePrefix() + "vertexAreas",         std::bind(&SurfaceMesh::computeVertexAreas, this), {&faceAreas}),
 
 // tangent spaces
-defaultFaceTangentBasisX(   this, uniquePrefix() + "defaultFaceTangentBasisX",  std::bind(&SurfaceMesh::computeDefaultFaceTangentBasisX, this)),
-defaultFaceTangentBasisY(   this, uniquePrefix() + "defaultFaceTangentBasisY",  std::bind(&SurfaceMesh::computeDefaultFaceTangentBasisY, this)),
+defaultFaceTangentBasisX(   this, uniquePrefix() + "defaultFaceTangentBasisX",  std::bind(&SurfaceMesh::computeDefaultFaceTangentBasisX, this), {&vertexPositions, &faceNormals}),
+defaultFaceTangentBasisY(   this, uniquePrefix() + "defaultFaceTangentBasisY",  std::bind(&SurfaceMesh::computeDefaultFaceTangentBasisY, this), {&vertexPositions, &faceNormals}),
+
+// transient gathered buffers for rendering
+triangleVertexPositions(this, uniquePrefix() + "triangleVertexPositions", render::gatherFrom(vertexPositions, triangleVertexInds)),
+triangleFaceNormals(    this, uniquePrefix() + "triangleFaceNormals",     render::gatherFrom(faceNormals,     triangleFaceInds)),
+triangleVertexNormals(  this, uniquePrefix() + "triangleVertexNormals",   render::gatherFrom(vertexNormals,   triangleVertexInds)),
+triangleFaceCenters(    this, uniquePrefix() + "triangleFaceCenters",     render::gatherFrom(faceCenters,     triangleFaceInds)),
 
 // == persistent options
 surfaceColor(           uniquePrefix() + "surfaceColor",    getNextUniqueColor()),
@@ -567,7 +573,6 @@ void SurfaceMesh::computeVertexNormals() {
   faceAreas.ensureHostBufferPopulated();
 
   vertexNormals.resize(nVertices());
-  vertexNormals.ensureHostBufferPopulated();
 
   const glm::vec3 zero{0., 0., 0.};
 
@@ -602,7 +607,6 @@ void SurfaceMesh::computeVertexAreas() {
   faceAreas.ensureHostBufferPopulated();
 
   vertexAreas.resize(nVertices());
-  vertexAreas.ensureHostBufferPopulated();
 
   for (size_t iV = 0; iV < nVertices(); iV++) vertexAreas.setHostValue(iV, 0.);
 
@@ -925,22 +929,20 @@ void SurfaceMesh::preparePick() {
 
 void SurfaceMesh::setMeshGeometryAttributes(render::ShaderProgram& p) {
   if (p.hasAttribute("a_vertexPositions")) {
-    p.setAttribute("a_vertexPositions", vertexPositions.getIndexedRenderAttributeBuffer(triangleVertexInds),
-                   &vertexPositions);
+    p.setAttribute("a_vertexPositions", triangleVertexPositions);
   }
   if (p.hasAttribute("a_vertexNormals")) {
 
     if (getShadeStyle() == MeshShadeStyle::Smooth) {
-      p.setAttribute("a_vertexNormals", vertexNormals.getIndexedRenderAttributeBuffer(triangleVertexInds),
-                     &vertexNormals);
+      p.setAttribute("a_vertexNormals", triangleVertexNormals);
     } else {
       // these aren't actually used in in the automatically-generated case, but the shader is set up in a lazy way so
       // it is still needed
-      p.setAttribute("a_vertexNormals", faceNormals.getIndexedRenderAttributeBuffer(triangleFaceInds), &faceNormals);
+      p.setAttribute("a_vertexNormals", triangleFaceNormals);
     }
   }
   if (p.hasAttribute("a_normal")) {
-    p.setAttribute("a_normal", faceNormals.getIndexedRenderAttributeBuffer(triangleFaceInds), &faceNormals);
+    p.setAttribute("a_normal", triangleFaceNormals);
   }
   if (p.hasAttribute("a_barycoord")) {
     p.setAttribute("a_barycoord", baryCoord);
@@ -949,12 +951,12 @@ void SurfaceMesh::setMeshGeometryAttributes(render::ShaderProgram& p) {
     p.setAttribute("a_edgeIsReal", edgeIsReal);
   }
   if (wantsCullPosition()) {
-    p.setAttribute("a_cullPos", faceCenters.getIndexedRenderAttributeBuffer(triangleFaceInds), &faceCenters);
+    p.setAttribute("a_cullPos", triangleFaceCenters);
   }
 
   if (transparencyQuantityName != "") {
     SurfaceScalarQuantity& transparencyQ = resolveTransparencyQuantity();
-    p.setAttribute("a_valueAlpha", transparencyQ.getAttributeBuffer());
+    p.setAttribute("a_valueAlpha", transparencyQ.getTriangleValuesBuffer());
   }
 }
 
@@ -1529,18 +1531,7 @@ void SurfaceMesh::buildCustomOptionsUI() {
   }
 }
 
-void SurfaceMesh::recomputeGeometryIfPopulated() {
-  faceNormals.recomputeIfPopulated();
-  faceCenters.recomputeIfPopulated();
-  faceAreas.recomputeIfPopulated();
-  vertexNormals.recomputeIfPopulated();
-  vertexAreas.recomputeIfPopulated();
-  // edgeLengths.recomputeIfPopulated();
-}
-
 void SurfaceMesh::refresh() {
-  recomputeGeometryIfPopulated();
-
   program.reset();
   pickProgram.reset();
   requestRedraw();

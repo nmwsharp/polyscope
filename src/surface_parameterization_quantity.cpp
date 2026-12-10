@@ -23,7 +23,12 @@ SurfaceParameterizationQuantity::SurfaceParameterizationQuantity(std::string nam
                                                                  MeshElement definedOn_, ParamCoordsType type_,
                                                                  ParamVizStyle style_)
     : SurfaceMeshQuantity(name, mesh_, true), ParameterizationQuantity(*this, coords_, type_, style_),
-      definedOn(definedOn_) {
+      definedOn(definedOn_),
+      triangleCoords(this, uniquePrefix() + "triangleCoords",
+                     render::gatherFrom(coords, definedOn_ == MeshElement::VERTEX ? parent.triangleVertexInds
+                                                                                  : parent.triangleCornerInds)),
+      triangleFaceIslandLabels(this, uniquePrefix() + "triangleFaceIslandLabels",
+                               render::gatherFrom(islandLabels, parent.triangleFaceInds)) {
 
   // sanity check, this should basically never happen, but this guards against weird edge cases such
   // as persistent values restoring the style, device updates, etc
@@ -76,7 +81,7 @@ void SurfaceParameterizationQuantity::createProgram() {
   parent.setMeshGeometryAttributes(*program);
 
   if(getStyle() == ParamVizStyle::CHECKER_ISLANDS) {
-    program->setAttribute("a_value", islandLabels.getIndexedRenderAttributeBuffer(parent.triangleFaceInds), &islandLabels);
+    program->setAttribute("a_value", triangleFaceIslandLabels);
   }
 
   render::engine->setMaterial(*program, parent.getMaterial());
@@ -222,7 +227,7 @@ std::string SurfaceCornerParameterizationQuantity::niceName() { return name + " 
 
 
 void SurfaceCornerParameterizationQuantity::fillCoordBuffers(render::ShaderProgram& p) {
-  p.setAttribute("a_value2", coords.getIndexedRenderAttributeBuffer(parent.triangleCornerInds), &coords);
+  p.setAttribute("a_value2", triangleCoords);
 }
 
 
@@ -254,7 +259,7 @@ SurfaceVertexParameterizationQuantity::SurfaceVertexParameterizationQuantity(std
 std::string SurfaceVertexParameterizationQuantity::niceName() { return name + " (vertex parameterization)"; }
 
 void SurfaceVertexParameterizationQuantity::fillCoordBuffers(render::ShaderProgram& p) {
-  p.setAttribute("a_value2", coords.getIndexedRenderAttributeBuffer(parent.triangleVertexInds), &coords);
+  p.setAttribute("a_value2", triangleCoords);
 }
 
 std::vector<glm::vec2> SurfaceVertexParameterizationQuantity::getCornerCoords() {

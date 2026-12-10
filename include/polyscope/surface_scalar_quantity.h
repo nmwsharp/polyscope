@@ -29,7 +29,7 @@ public:
   virtual std::string niceName() override;
   virtual void refresh() override;
 
-  virtual std::shared_ptr<render::AttributeBuffer> getAttributeBuffer() = 0;
+  virtual render::ManagedBuffer<float>& getTriangleValuesBuffer() = 0;
 
   const std::string definedOn;
 
@@ -51,9 +51,14 @@ public:
 
   virtual void createProgram() override;
 
-  virtual std::shared_ptr<render::AttributeBuffer> getAttributeBuffer() override;
+  virtual render::ManagedBuffer<float>& getTriangleValuesBuffer() override;
 
   void buildVertexInfoGUI(size_t vInd) override;
+
+protected:
+  // Transient gathered buffers for rendering
+  render::ManagedBuffer<float> triangleVertexValues;
+  render::ManagedBuffer<float> triangleAllVertexValues;
 };
 
 
@@ -67,8 +72,12 @@ public:
                             DataType dataType_ = DataType::STANDARD);
 
   virtual void createProgram() override;
-  virtual std::shared_ptr<render::AttributeBuffer> getAttributeBuffer() override;
+  virtual render::ManagedBuffer<float>& getTriangleValuesBuffer() override;
   void buildFaceInfoGUI(size_t fInd) override;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<float> triangleFaceValues;
 };
 
 
@@ -82,8 +91,12 @@ public:
                             DataType dataType_ = DataType::STANDARD);
 
   virtual void createProgram() override;
-  virtual std::shared_ptr<render::AttributeBuffer> getAttributeBuffer() override;
+  virtual render::ManagedBuffer<float>& getTriangleValuesBuffer() override;
   void buildEdgeInfoGUI(size_t edgeInd) override;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<float> triangleAllEdgeValues;
 };
 
 // ========================================================
@@ -96,8 +109,12 @@ public:
                                 DataType dataType_ = DataType::STANDARD);
 
   virtual void createProgram() override;
-  virtual std::shared_ptr<render::AttributeBuffer> getAttributeBuffer() override;
+  virtual render::ManagedBuffer<float>& getTriangleValuesBuffer() override;
   void buildHalfedgeInfoGUI(size_t heInd) override;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<float> triangleAllHalfedgeValues;
 };
 
 // ========================================================
@@ -110,8 +127,13 @@ public:
                               DataType dataType_ = DataType::STANDARD);
 
   virtual void createProgram() override;
-  virtual std::shared_ptr<render::AttributeBuffer> getAttributeBuffer() override;
+  virtual render::ManagedBuffer<float>& getTriangleValuesBuffer() override;
   void buildCornerInfoGUI(size_t heInd) override;
+
+protected:
+  // Transient gathered buffers for rendering
+  render::ManagedBuffer<float> triangleCornerValues;
+  render::ManagedBuffer<float> triangleAllCornerValues;
 };
 
 // ========================================================
@@ -127,7 +149,7 @@ public:
 
   virtual void createProgram() override;
   virtual void buildSurfaceScalarOptionsUI() override;
-  virtual std::shared_ptr<render::AttributeBuffer> getAttributeBuffer() override;
+  virtual render::ManagedBuffer<float>& getTriangleValuesBuffer() override;
 
 
 protected:

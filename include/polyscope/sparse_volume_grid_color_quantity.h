@@ -57,6 +57,9 @@ public:
 
 protected:
   bool nodeIndicesAreCanonical; // true if user-provided indices matched canonical order exactly (set by constructor)
+
+  // Transient gathered buffers for rendering (one per cube corner)
+  std::array<std::unique_ptr<render::ManagedBuffer<glm::vec3>>, 8> cornerColors;
 };
 
 } // namespace polyscope

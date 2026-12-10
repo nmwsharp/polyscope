@@ -108,6 +108,9 @@ protected:
   std::array<std::vector<uint32_t>, 4> sliceBufferDataArr;
   std::array<render::ManagedBuffer<uint32_t>, 4> sliceBufferArr;
 
+  // Transient gathered buffers gathering inspected mesh vertex positions per tet corner
+  std::array<std::unique_ptr<render::ManagedBuffer<glm::vec3>>, 4> slicePosArr;
+
   std::shared_ptr<render::ShaderProgram> planeProgram;
 
   // Helpers

@@ -51,9 +51,9 @@ void SurfaceColorQuantity::buildCustomUI() {
 
 SurfaceVertexColorQuantity::SurfaceVertexColorQuantity(std::string name, SurfaceMesh& mesh_,
                                                        std::vector<glm::vec3> colorValues_)
-    : SurfaceColorQuantity(name, mesh_, "vertex", colorValues_)
-
-{}
+    : SurfaceColorQuantity(name, mesh_, "vertex", colorValues_),
+      triangleVertexColors(this, uniquePrefix() + "triangleVertexColors",
+                           render::gatherFrom(colors, parent.triangleVertexInds)) {}
 
 void SurfaceVertexColorQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -70,7 +70,7 @@ void SurfaceVertexColorQuantity::createProgram() {
   // clang-format on
 
   parent.setMeshGeometryAttributes(*program);
-  program->setAttribute("a_color", colors.getIndexedRenderAttributeBuffer(parent.triangleVertexInds), &colors);
+  program->setAttribute("a_color", triangleVertexColors);
   render::engine->setMaterial(*program, parent.getMaterial());
 }
 
@@ -104,9 +104,9 @@ void SurfaceColorQuantity::refresh() {
 
 SurfaceFaceColorQuantity::SurfaceFaceColorQuantity(std::string name, SurfaceMesh& mesh_,
                                                    std::vector<glm::vec3> colorValues_)
-    : SurfaceColorQuantity(name, mesh_, "face", colorValues_)
-
-{}
+    : SurfaceColorQuantity(name, mesh_, "face", colorValues_),
+      triangleFaceColors(this, uniquePrefix() + "triangleFaceColors",
+                         render::gatherFrom(colors, parent.triangleFaceInds)) {}
 
 void SurfaceFaceColorQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -123,7 +123,7 @@ void SurfaceFaceColorQuantity::createProgram() {
   // clang-format on
 
   parent.setMeshGeometryAttributes(*program);
-  program->setAttribute("a_color", colors.getIndexedRenderAttributeBuffer(parent.triangleFaceInds), &colors);
+  program->setAttribute("a_color", triangleFaceColors);
   render::engine->setMaterial(*program, parent.getMaterial());
 }
 
@@ -175,18 +175,7 @@ void SurfaceTextureColorQuantity::createProgram() {
 
   parent.setMeshGeometryAttributes(*program);
 
-  // the indexing into the parameterization varies based on whether it is a corner or vertex quantity
-  switch (param.definedOn) {
-  case MeshElement::VERTEX:
-    program->setAttribute("a_tCoord", param.coords.getIndexedRenderAttributeBuffer(parent.triangleVertexInds), &param.coords);
-    break;
-  case MeshElement::CORNER:
-    program->setAttribute("a_tCoord", param.coords.getIndexedRenderAttributeBuffer(parent.triangleCornerInds), &param.coords);
-    break;
-  default:
-    // nothing
-    break;
-  }
+  program->setAttribute("a_tCoord", param.triangleCoords);
 
   program->setTextureFromBuffer("t_color", colors);
   render::engine->setMaterial(*program, parent.getMaterial());
