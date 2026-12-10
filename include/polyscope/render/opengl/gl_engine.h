@@ -291,11 +291,14 @@ struct GLShaderAttribute {
   std::shared_ptr<GLAttributeBuffer> buff; // the buffer that we will actually use
   ManagedBufferBase* sourceManagedBuffer;  // might be empty if not from a managed buffer. for indexed views, it's the
                                            // original data source
+
+  void clear(); // release bound buffer and managed-buffer reference (keeps shader metadata)
 };
 
 struct GLShaderTexture {
   std::string name;
   ShaderTextureType type;
+  bool rawUIntView; // for TextureBuffer: bind as GL_R32UI regardless of source buffer type
   uint32_t index;
   bool isSet;
   GLTextureBuffer*
@@ -310,6 +313,18 @@ struct GLShaderTexture {
   TextureBufferHandle bufferTexHandle; // GL_TEXTURE_BUFFER handle owned by GLShaderProgram
   GLenum bufferTexFormat;              // GL_R32F / GL_R32I / GL_R32UI
   uint64_t bufferTexBoundSize;         // tracks attrBuffer->getBufferSize() across reallocations
+
+  void clear(); // release bound texture/attribute buffer references (keeps shader metadata and bufferTexHandle)
+};
+
+struct GLShaderTransformFeedback {
+  std::string name;
+  RenderDataType type;
+  bool allowRawBitCopy;
+  uint32_t index;
+  std::shared_ptr<GLAttributeBuffer> buff;
+
+  void clear(); // release bound output buffer reference (keeps shader metadata)
 };
 
 // A thin wrapper around a program handle.
@@ -324,6 +339,7 @@ public:
   std::vector<GLShaderUniform> getUniforms() const { return uniforms; }
   std::vector<GLShaderAttribute> getAttributes() const { return attributes; }
   std::vector<GLShaderTexture> getTextures() const { return textures; }
+  std::vector<GLShaderTransformFeedback> getTransformFeedbacks() const { return transformFeedbacks; }
 
 private:
   ProgramHandle programHandle;
@@ -331,6 +347,7 @@ private:
   std::vector<GLShaderUniform> uniforms;
   std::vector<GLShaderAttribute> attributes;
   std::vector<GLShaderTexture> textures;
+  std::vector<GLShaderTransformFeedback> transformFeedbacks;
 
   void compileGLProgram(const std::vector<ShaderStageSpecification>& stages);
   void setDataLocations();
@@ -338,6 +355,7 @@ private:
   void addUniqueAttribute(ShaderSpecAttribute attribute);
   void addUniqueUniform(ShaderSpecUniform uniform);
   void addUniqueTexture(ShaderSpecTexture texture);
+  void addUniqueTransformFeedback(ShaderSpecTransformFeedback tf);
 };
 
 class GLShaderProgram : public ShaderProgram {
@@ -407,6 +425,14 @@ public:
   void setTextureFromAttributeBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer,
                                      ManagedBufferBase* source = nullptr) override;
 
+  // Transform feedback outputs
+  bool hasTransformFeedback(std::string name) override;
+  void setTransformFeedbackBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer) override;
+
+  // Release all bound buffer/texture references while keeping the compiled program, VAO, and GL handles
+  // reusable (so e.g. cached utility programs don't hold caller GPU buffers past structure deletion).
+  void clearBindings();
+
   // ManagedBuffer source registration
 
   // Draw!
@@ -415,10 +441,11 @@ public:
   void syncBuffersToDeviceIfNeeded();
 
 protected:
-  // Lists of attributes and uniforms that need to be set
+  // Lists of attributes, uniforms, textures, and transform feedback outputs
   std::vector<GLShaderUniform> uniforms;
   std::vector<GLShaderAttribute> attributes;
   std::vector<GLShaderTexture> textures;
+  std::vector<GLShaderTransformFeedback> transformFeedbacks;
 
 private:
   // Setup routines
@@ -507,6 +534,11 @@ public:
 
   virtual void setFrontFaceCCW(bool newVal) override;
 
+  // === On-device compute helpers
+
+  void gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indices,
+                                    std::shared_ptr<AttributeBuffer> dst, size_t nIndices) override;
+
 protected:
   // Cached currently bound GL program handle (0 = unknown / none)
   ProgramHandle boundProgramHandle = 0;
@@ -526,6 +558,9 @@ protected:
   std::shared_ptr<GLCompiledProgram> getCompiledProgram(const std::string& programName,
                                                         const std::vector<std::string>& customRules,
                                                         ShaderReplacementDefaults defaults);
+
+  // Lazily created ShaderPrograms for compute operations
+  std::shared_ptr<GLShaderProgram> gatherIndexedBufferProgram;
 };
 
 } // namespace backend_openGL3

@@ -357,18 +357,41 @@ struct ShaderSpecAttribute {
   const int arrayCount; // number of times this element is repeated in an array
 };
 struct ShaderSpecTexture {
+  ShaderSpecTexture(std::string name_, ShaderTextureType type_, bool rawUIntView_ = false)
+      : name(std::move(name_)), type(type_), rawUIntView(rawUIntView_) {}
   const std::string name;
   const ShaderTextureType type;
+  const bool rawUIntView; // for TextureBuffer: bind as GL_R32UI regardless of source buffer type (for usamplerBuffer)
+};
+struct ShaderSpecTransformFeedback {
+  ShaderSpecTransformFeedback(std::string name_, RenderDataType type_, bool allowRawBitCopy_ = false)
+      : name(std::move(name_)), type(type_), allowRawBitCopy(allowRawBitCopy_) {}
+  const std::string name;
+  const RenderDataType type;
+  const bool allowRawBitCopy; // if true, allows binding any 4-byte-aligned buffer (e.g. raw 32-bit word copy)
 };
 
 
 // Types which represents shaders and the values they require
 enum class ShaderStageType { Vertex, Geometry, /* Compute,*/ Fragment };
 struct ShaderStageSpecification {
+  ShaderStageSpecification(ShaderStageType stage_, std::vector<ShaderSpecUniform> uniforms_,
+                           std::vector<ShaderSpecAttribute> attributes_, std::vector<ShaderSpecTexture> textures_,
+                           std::string src_)
+      : stage(stage_), uniforms(std::move(uniforms_)), attributes(std::move(attributes_)),
+        textures(std::move(textures_)), transformFeedbacks(), src(std::move(src_)) {}
+
+  ShaderStageSpecification(ShaderStageType stage_, std::vector<ShaderSpecUniform> uniforms_,
+                           std::vector<ShaderSpecAttribute> attributes_, std::vector<ShaderSpecTexture> textures_,
+                           std::vector<ShaderSpecTransformFeedback> transformFeedbacks_, std::string src_)
+      : stage(stage_), uniforms(std::move(uniforms_)), attributes(std::move(attributes_)),
+        textures(std::move(textures_)), transformFeedbacks(std::move(transformFeedbacks_)), src(std::move(src_)) {}
+
   const ShaderStageType stage;
   const std::vector<ShaderSpecUniform> uniforms;
   const std::vector<ShaderSpecAttribute> attributes;
   const std::vector<ShaderSpecTexture> textures;
+  const std::vector<ShaderSpecTransformFeedback> transformFeedbacks;
   const std::string src;
 };
 
@@ -466,6 +489,10 @@ public:
   // (GL_RGB32F requires GL 4.0).
   virtual void setTextureFromAttributeBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer,
                                              ManagedBufferBase* source = nullptr) = 0;
+
+  // Transform feedback outputs (when shader declares ShaderSpecTransformFeedback outputs, draw() writes to these)
+  virtual bool hasTransformFeedback(std::string name) = 0;
+  virtual void setTransformFeedbackBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer) = 0;
 
 
   // Convenience overloads for ManagedBuffer — set the buffer AND record the source for lazy sync.
@@ -757,6 +784,15 @@ public:
   // This matters if we delete something mid-frame but have already passed a pointer to a texture for imgui to render,
   // which happens at the end of the frame.
   void preserveResourceUntilImguiFrameCompletes(std::shared_ptr<TextureBuffer> texture);
+
+  // === On-device compute helpers
+
+  // Gather elements from `src` into `dst` according to uint32 indices in `indices`:
+  //   dst[i] = src[indices[i]]  for i in [0, nIndices).
+  // Resizes `dst` to hold at least `nIndices` elements if needed.
+  virtual void gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src,
+                                            std::shared_ptr<AttributeBuffer> indices,
+                                            std::shared_ptr<AttributeBuffer> dst, size_t nIndices) = 0;
 
 protected:
   // TODO Manage a cache of compiled shaders?

@@ -1601,6 +1601,12 @@ void GLShaderProgram::setTextureFromColormap(std::string name, const std::string
   throw std::invalid_argument("No texture with name " + name);
 }
 
+bool GLShaderProgram::hasTransformFeedback(std::string name) { return false; }
+
+void GLShaderProgram::setTransformFeedbackBuffer(std::string name, std::shared_ptr<AttributeBuffer> externalBuffer) {
+  exception("Transform feedback is not supported by the mock OpenGL backend");
+}
+
 void GLShaderProgram::setIndex(std::shared_ptr<AttributeBuffer> externalBuffer) {
   if (!useIndex) {
     throw std::invalid_argument("Tried to setIndex() when program drawMode does not use indexed "
@@ -2379,6 +2385,25 @@ void MockGLEngine::populateDefaultShadersAndRules() {
 
   // clang-format on
 };
+
+// === On-device compute helpers
+
+void MockGLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src,
+                                                std::shared_ptr<AttributeBuffer> indices,
+                                                std::shared_ptr<AttributeBuffer> dst, size_t nIndices) {
+  if (!src || !indices || !dst) {
+    exception("gatherIndexedAttributeBuffer(): null buffer");
+  }
+  if (src->getType() != dst->getType() || src->getArrayCount() != dst->getArrayCount()) {
+    exception("gatherIndexedAttributeBuffer(): src and dst attribute buffers must have matching type and array count");
+  }
+  if (indices->getType() != RenderDataType::UInt || indices->getArrayCount() != 1) {
+    exception("gatherIndexedAttributeBuffer(): index buffer must have type UInt and arrayCount 1");
+  }
+  if (!dst->isSet() || dst->getBufferSize() < nIndices) {
+    dst->setBufferSize(nIndices);
+  }
+}
 
 void MockGLEngine::freeAllOwnedResources() {
 

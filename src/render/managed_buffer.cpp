@@ -178,6 +178,7 @@ bool ManagedBuffer<T>::resize(size_t newSize) {
       sizeX = static_cast<uint32_t>(newSize);
     }
 
+    invalidateIndexedViews();
     return true;
   } else {
     // No reallocation: just update currentSize.
@@ -328,7 +329,8 @@ const T* ManagedBuffer<T>::end() const {
 template <typename T>
 T ManagedBuffer<T>::getHostValue(size_t ind) const {
 #ifndef NDEBUG
-  if (!hostBufferValid) exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
 #endif
   return data[ind];
 }
@@ -336,7 +338,8 @@ T ManagedBuffer<T>::getHostValue(size_t ind) const {
 template <typename T>
 T ManagedBuffer<T>::getHostValue(size_t indX, size_t indY) const {
 #ifndef NDEBUG
-  if (!hostBufferValid) exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
   checkDeviceBufferTypeIs(DeviceBufferType::Texture2d);
 #endif
   return getHostValue(sizeY * indX + indY);
@@ -345,7 +348,8 @@ T ManagedBuffer<T>::getHostValue(size_t indX, size_t indY) const {
 template <typename T>
 T ManagedBuffer<T>::getHostValue(size_t indX, size_t indY, size_t indZ) const {
 #ifndef NDEBUG
-  if (!hostBufferValid) exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
   checkDeviceBufferTypeIs(DeviceBufferType::Texture3d);
 #endif
   return getHostValue(sizeZ * sizeY * indX + sizeZ * indY + indZ);
@@ -354,7 +358,8 @@ T ManagedBuffer<T>::getHostValue(size_t indX, size_t indY, size_t indZ) const {
 template <typename T>
 void ManagedBuffer<T>::setHostValue(size_t ind, T val) {
 #ifndef NDEBUG
-  if (!hostBufferValid) exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
 #endif
   data[ind] = val;
   // NOTE: intentionally no side-effects here. Caller must call markHostBufferUpdated() after all writes are done.
@@ -363,7 +368,8 @@ void ManagedBuffer<T>::setHostValue(size_t ind, T val) {
 template <typename T>
 void ManagedBuffer<T>::setHostValue(size_t indX, size_t indY, T val) {
 #ifndef NDEBUG
-  if (!hostBufferValid) exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
   checkDeviceBufferTypeIs(DeviceBufferType::Texture2d);
 #endif
   setHostValue(sizeY * indX + indY, val);
@@ -372,7 +378,8 @@ void ManagedBuffer<T>::setHostValue(size_t indX, size_t indY, T val) {
 template <typename T>
 void ManagedBuffer<T>::setHostValue(size_t indX, size_t indY, size_t indZ, T val) {
 #ifndef NDEBUG
-  if (!hostBufferValid) exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
   checkDeviceBufferTypeIs(DeviceBufferType::Texture3d);
 #endif
   setHostValue(sizeZ * sizeY * indX + sizeZ * indY + indZ, val);
@@ -387,11 +394,34 @@ void ManagedBuffer<T>::markHostBufferUpdated() {
 }
 
 template <typename T>
+void ManagedBuffer<T>::syncDeviceBufferIfNeeded() {
+  bool hasDeviceBuffer = (renderAttributeBuffer || renderTextureBuffer);
+  if (!hasDeviceBuffer || deviceBufferValid) return;
+
+  if (!hostBufferValid) {
+    // Neither host nor device has valid data at draw time. This is a bug: either the buffer was
+    // never populated, or getRenderAttributeBuffer() was not called before draw (which would have
+    // triggered the compute function and set deviceBufferValid).
+    exception("ManagedBuffer " + name + " has no valid data on host or device at draw time");
+  }
+
+  // Host data is valid. Copy only the logically-valid elements [0, currentSize) to device.
+  if (renderAttributeBuffer) {
+    renderAttributeBuffer->setData(data, 0, currentSize);
+  }
+  if (renderTextureBuffer) {
+    renderTextureBuffer->setData(data, 0, currentSize);
+  }
+  deviceBufferValid = true;
+}
+
+template <typename T>
 void ManagedBuffer<T>::syncToDeviceIfNeeded() {
   bool hasDeviceBuffer = (renderAttributeBuffer || renderTextureBuffer);
+  bool hasIndexedViews = !existingIndexedViews.empty();
 
-  // Quick exit: any existing device buffer is current and all indexed views are up to date.
-  if ((!hasDeviceBuffer || deviceBufferValid) && indexedViewsValid) return;
+  // Quick exit: any existing device buffer is current and indexed views are up to date.
+  if ((!hasDeviceBuffer || deviceBufferValid) && (!hasIndexedViews || indexedViewsValid)) return;
 
   if (!deviceBufferValid && !hostBufferValid) {
     // Neither host nor device has valid data at draw time. This is a bug: either the buffer was
@@ -400,24 +430,15 @@ void ManagedBuffer<T>::syncToDeviceIfNeeded() {
     exception("ManagedBuffer " + name + " has no valid data on host or device at draw time");
   }
 
-  // Host data is valid. Copy only the logically-valid elements [0, currentSize) to device.
-  if (hasDeviceBuffer && !deviceBufferValid) { // must be hostBufferValid == true
-    if (renderAttributeBuffer) {
-      renderAttributeBuffer->setData(data, 0, currentSize);
-    }
-    if (renderTextureBuffer) {
-      renderTextureBuffer->setData(data, 0, currentSize);
-    }
-    deviceBufferValid = true;
-  }
+  syncDeviceBufferIfNeeded();
 
-  // Update indexed views
-  if (!indexedViewsValid) {
-    // TODO do an on-device update of indexed views
-
-    // On-device update not implemented yet, copy it to host and do the update from the host
-    ensureHostBufferPopulated();
-    updateIndexedViews(); // sets indexedViewsValid = true
+  // Update all indexed views eagerly whenever the source buffer is synced. Updating all live views at once
+  // (rather than tracking pull-based staleness per view in ShaderProgram) keeps the API simple, and in practice a
+  // buffer almost always has only one indexed view (or views that are all used together in the same draw call).
+  // TODO: revisit indexed-view updating here (and the syncDeviceBufferIfNeeded() helper split) once dependency
+  // tracking is implemented, as that may give us cleaner options.
+  if (hasIndexedViews && !indexedViewsValid) {
+    updateIndexedViews();
   }
 }
 
@@ -490,7 +511,6 @@ std::string ManagedBuffer<T>::summaryString() const {
   str += "[" + name + "]";
   str += "  hostValid: " + std::string(hostBufferValid ? "T" : "F");
   str += "  deviceValid: " + std::string(deviceBufferValid ? "T" : "F");
-  str += "  indexedViewsValid: " + std::string(indexedViewsValid ? "T" : "F");
   str += "  hasComputeFunc: " + std::string(dataGetsComputed ? "T" : "F");
   str += "  size: " + std::to_string(currentSize) + " / " + std::to_string(managedCapacity);
   str += "  device type: ";
@@ -592,7 +612,6 @@ void ManagedBuffer<T>::markRenderTextureBufferUpdated() {
 
   invalidateHostBuffer(); // also clears data
   deviceBufferValid = true;
-  invalidateIndexedViews();
   requestRedraw();
 }
 
@@ -604,25 +623,21 @@ ManagedBuffer<T>::getIndexedRenderAttributeBuffer(ManagedBuffer<uint32_t>& indic
   removeDeletedIndexedViews(); // periodic filtering
 
   // Check if we have already created this indexed view, and if so just return it
-  for (std::tuple<render::ManagedBuffer<uint32_t>*, std::weak_ptr<render::AttributeBuffer>>& existingViewTup :
+  for (std::tuple<render::ManagedBuffer<uint32_t>*, std::weak_ptr<render::AttributeBuffer>>& existingView :
        existingIndexedViews) {
 
-    // both the cache-key source index ptr and the view buffer ptr must still be alive (and the index must match)
-    // note that we can't verify that the index buffer is still alive, you will just get memory errors here if it
-    // has been deleted
-    std::shared_ptr<render::AttributeBuffer> viewBufferPtr = std::get<1>(existingViewTup).lock();
-    if (viewBufferPtr) {
-      render::ManagedBuffer<uint32_t>& indexBufferCand = *(std::get<0>(existingViewTup));
-      if (indexBufferCand.uniqueID == indices.uniqueID) {
-        return viewBufferPtr;
-      }
+    // Check viewBufferPtr first: when the owning structure/program is destroyed, viewBufferPtr expires
+    // before the cached indexPtr can dangle (see lifetime note on existingIndexedViews in managed_buffer.h).
+    render::ManagedBuffer<uint32_t>* indexPtr = std::get<0>(existingView);
+    std::shared_ptr<render::AttributeBuffer> viewBufferPtr = std::get<1>(existingView).lock();
+    if (viewBufferPtr && indexPtr->uniqueID == indices.uniqueID) {
+      return viewBufferPtr;
     }
   }
 
-  // We don't have it. Create a new one and return that.
+  // We don't have it. Create a new one and populate it.
   std::shared_ptr<render::AttributeBuffer> newBuffer = generateAttributeBuffer<T>(render::engine);
-  std::vector<T> expandData = getIndexedDataCopy(indices);
-  newBuffer->setData(expandData); // initially populate
+  updateIndexedView(indices, newBuffer);
   existingIndexedViews.emplace_back(&indices, newBuffer);
 
   return newBuffer;
@@ -642,32 +657,36 @@ std::vector<T> ManagedBuffer<T>::getIndexedDataCopy(ManagedBuffer<uint32_t>& ind
 }
 
 template <typename T>
+void ManagedBuffer<T>::updateIndexedView(ManagedBuffer<uint32_t>& indices,
+                                         std::shared_ptr<render::AttributeBuffer> viewBuffer) {
+  checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
+
+  // Ensure the source and index buffers are allocated and current on device without forcing host readback.
+  std::shared_ptr<render::AttributeBuffer> srcBuf = getRenderAttributeBuffer();
+  syncDeviceBufferIfNeeded();
+
+  std::shared_ptr<render::AttributeBuffer> idxBuf = indices.getRenderAttributeBuffer();
+  indices.syncDeviceBufferIfNeeded();
+
+  // Gather on-device into viewBuffer
+  render::engine->gatherIndexedAttributeBuffer(srcBuf, idxBuf, viewBuffer, indices.size());
+}
+
+template <typename T>
 void ManagedBuffer<T>::updateIndexedViews() {
   checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
 
   removeDeletedIndexedViews(); // periodic filtering
 
-  for (std::tuple<render::ManagedBuffer<uint32_t>*, std::weak_ptr<render::AttributeBuffer>>& existingViewTup :
+  for (std::tuple<render::ManagedBuffer<uint32_t>*, std::weak_ptr<render::AttributeBuffer>>& existingView :
        existingIndexedViews) {
 
-    std::shared_ptr<render::AttributeBuffer> viewBufferPtr = std::get<1>(existingViewTup).lock();
+    std::shared_ptr<render::AttributeBuffer> viewBufferPtr = std::get<1>(existingView).lock();
     if (!viewBufferPtr) continue; // skip if it has been deleted (will be removed eventually)
 
-    // note: index buffer must still be alive here. we can't check it, you will just get memory errors
-    // if it has been deleted
-    render::ManagedBuffer<uint32_t>& indices = *std::get<0>(existingViewTup);
-    render::AttributeBuffer& viewBuffer = *viewBufferPtr;
-
-    // apply the indexing and set the data
-    std::vector<T> expandData = getIndexedDataCopy(indices);
-    viewBuffer.setData(expandData);
-
-    // NOTE: this updates ALL registered indexed views of this buffer, even if only one of them is
-    // actually used in the current draw call. This is overly eager but correct; a lazier design
-    // would require indexed views to be first-class ManagedBuffers with their own NeedsCompute state.
-
-    // TODO: add direct GPU-side indexed copy support (without round-tripping through the host) using a
-    // transform-feedback/compute shader program, to avoid the CPU gather cost for GPU-resident buffers.
+    // Safe under the existingIndexedViews lifetime invariant: if viewBufferPtr is still alive, indexPtr is too.
+    render::ManagedBuffer<uint32_t>* indexPtr = std::get<0>(existingView);
+    updateIndexedView(*indexPtr, viewBufferPtr);
   }
 
   indexedViewsValid = true;
@@ -689,14 +708,16 @@ void ManagedBuffer<T>::removeDeletedIndexedViews() {
 }
 
 template <typename T>
-void ManagedBuffer<T>::invalidateHostBuffer() {
-  ManagedBufferBase::invalidateHostBuffer();
-  data.clear();
+void ManagedBuffer<T>::invalidateIndexedViews() {
+  if (!existingIndexedViews.empty()) {
+    indexedViewsValid = false;
+  }
 }
 
 template <typename T>
-void ManagedBuffer<T>::invalidateIndexedViews() {
-  if (existingIndexedViews.size() > 0) indexedViewsValid = false;
+void ManagedBuffer<T>::invalidateHostBuffer() {
+  ManagedBufferBase::invalidateHostBuffer();
+  data.clear();
 }
 
 template <typename T>
