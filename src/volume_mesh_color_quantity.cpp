@@ -34,7 +34,9 @@ void VolumeMeshColorQuantity::draw() {
 
 VolumeMeshVertexColorQuantity::VolumeMeshVertexColorQuantity(std::string name, VolumeMesh& mesh_,
                                                              const std::vector<glm::vec3>& values_)
-    : VolumeMeshColorQuantity(name, mesh_, "vertex", values_)
+    : VolumeMeshColorQuantity(name, mesh_, "vertex", values_),
+      triangleVertexColors(this, uniquePrefix() + "triangleVertexColors",
+                           render::gatherFrom(colors, parent.triangleVertexInds))
 
 {
   parent.refreshVolumeMeshListeners(); // just in case this quantity is being drawn
@@ -123,7 +125,7 @@ void VolumeMeshVertexColorQuantity::createProgram() {
 
   // Fill color buffers
   parent.fillGeometryBuffers(*program);
-  program->setAttribute("a_color", colors.getIndexedRenderAttributeBuffer(parent.triangleVertexInds), &colors);
+  program->setAttribute("a_color", triangleVertexColors);
   render::engine->setMaterial(*program, parent.getMaterial());
 }
 
@@ -155,9 +157,9 @@ void VolumeMeshColorQuantity::refresh() {
 
 VolumeMeshCellColorQuantity::VolumeMeshCellColorQuantity(std::string name, VolumeMesh& mesh_,
                                                          const std::vector<glm::vec3>& values_)
-    : VolumeMeshColorQuantity(name, mesh_, "cell", values_)
-
-{}
+    : VolumeMeshColorQuantity(name, mesh_, "cell", values_),
+      triangleCellColors(this, uniquePrefix() + "triangleCellColors",
+                         render::gatherFrom(colors, parent.triangleCellInds)) {}
 
 void VolumeMeshCellColorQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -176,7 +178,7 @@ void VolumeMeshCellColorQuantity::createProgram() {
 
   // Fill color buffers
   parent.fillGeometryBuffers(*program);
-  program->setAttribute("a_color", colors.getIndexedRenderAttributeBuffer(parent.triangleCellInds), &colors);
+  program->setAttribute("a_color", triangleCellColors);
   render::engine->setMaterial(*program, parent.getMaterial());
 }
 

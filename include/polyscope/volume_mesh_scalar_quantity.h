@@ -64,6 +64,10 @@ public:
   float levelSetValue;
   bool isDrawingLevelSet;
   VolumeMeshVertexScalarQuantity* showQuantity;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<float> triangleVertexValues;
 };
 
 
@@ -83,6 +87,10 @@ public:
   void buildCellInfoGUI(size_t fInd) override;
 
   // TODO support level set things like in the scalar case above
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<float> triangleCellValues;
 };
 
 

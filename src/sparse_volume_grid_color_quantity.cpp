@@ -88,6 +88,10 @@ SparseVolumeGridNodeColorQuantity::SparseVolumeGridNodeColorQuantity(std::string
                                                                      const std::vector<glm::vec3>& nodeColors)
     : SparseVolumeGridColorQuantity(
           name, grid, "node", grid.canonicalizeNodeValueArray(name, nodeIndices, nodeColors, nodeIndicesAreCanonical)) {
+  for (int c = 0; c < 8; c++) {
+    cornerColors[c].reset(new render::ManagedBuffer<glm::vec3>(
+        this, uniquePrefix() + "cornerColors" + std::to_string(c), render::gatherFrom(colors, parent.cornerNodeInds[c])));
+  }
 }
 
 void SparseVolumeGridNodeColorQuantity::createProgram() {
@@ -107,8 +111,7 @@ void SparseVolumeGridNodeColorQuantity::createProgram() {
 
   parent.setCellGeometryAttributes(*program);
   for (int c = 0; c < 8; c++) {
-    program->setAttribute("a_nodeColor" + std::to_string(c),
-                          colors.getIndexedRenderAttributeBuffer(parent.cornerNodeInds[c]), &colors);
+    program->setAttribute("a_nodeColor" + std::to_string(c), *cornerColors[c]);
   }
   render::engine->setMaterial(*program, parent.getMaterial());
 }

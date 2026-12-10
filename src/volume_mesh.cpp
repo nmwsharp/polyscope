@@ -361,8 +361,14 @@ edgeIsReal(             this, uniquePrefix() + "edgeIsReal"),
 faceType(               this, uniquePrefix() + "faceType"),
 
 // other internally-computed geometry
-faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&VolumeMesh::computeFaceNormals, this)),
-cellCenters(            this, uniquePrefix() + "cellCenters",         std::bind(&VolumeMesh::computeCellCenters, this)),
+faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&VolumeMesh::computeFaceNormals, this), {&vertexPositions}),
+cellCenters(            this, uniquePrefix() + "cellCenters",         std::bind(&VolumeMesh::computeCellCenters, this), {&vertexPositions}),
+
+// transient gathered buffers for rendering
+triangleVertexPositions(this, uniquePrefix() + "triangleVertexPositions", render::gatherFrom(vertexPositions, triangleVertexInds)),
+triangleFaceNormals(    this, uniquePrefix() + "triangleFaceNormals",     render::gatherFrom(faceNormals,     triangleFaceInds)),
+triangleCellCenters(    this, uniquePrefix() + "triangleCellCenters",     render::gatherFrom(cellCenters,     triangleCellInds)),
+triangleFaceTypes(      this, uniquePrefix() + "triangleFaceTypes",       render::gatherFrom(faceType,        triangleFaceInds)),
 
 
 // == core input data
@@ -793,10 +799,9 @@ void VolumeMesh::setVolumeMeshUniforms(render::ShaderProgram& p) {
 
 void VolumeMesh::fillGeometryBuffers(render::ShaderProgram& p) {
 
-  p.setAttribute("a_vertexPositions", vertexPositions.getIndexedRenderAttributeBuffer(triangleVertexInds),
-                 &vertexPositions);
+  p.setAttribute("a_vertexPositions", triangleVertexPositions);
 
-  p.setAttribute("a_vertexNormals", faceNormals.getIndexedRenderAttributeBuffer(triangleFaceInds), &faceNormals);
+  p.setAttribute("a_vertexNormals", triangleFaceNormals);
 
   bool wantsBary = p.hasAttribute("a_barycoord");
   bool wantsEdge = (getEdgeWidth() > 0);
@@ -810,10 +815,10 @@ void VolumeMesh::fillGeometryBuffers(render::ShaderProgram& p) {
     p.setAttribute("a_edgeIsReal", edgeIsReal);
   }
   if (wantsAttrCullPosition) {
-    p.setAttribute("a_cullPos", cellCenters.getIndexedRenderAttributeBuffer(triangleCellInds), &cellCenters);
+    p.setAttribute("a_cullPos", triangleCellCenters);
   }
   if (wantsFaceType) {
-    p.setAttribute("a_faceColorType", faceType.getIndexedRenderAttributeBuffer(triangleFaceInds), &faceType);
+    p.setAttribute("a_faceColorType", triangleFaceTypes);
   }
 
   p.setDrawCount(3 * nFacesTriangulation());
@@ -1227,14 +1232,8 @@ void VolumeMesh::refresh() {
 }
 
 void VolumeMesh::geometryChanged() {
-  recomputeGeometryIfPopulated();
   requestRedraw();
-  Structure::refresh(); // TODO fixme unneeded, right?
-}
-
-void VolumeMesh::recomputeGeometryIfPopulated() {
-  faceNormals.recomputeIfPopulated();
-  cellCenters.recomputeIfPopulated();
+  Structure::refresh(); // TODO unneeded once VolumeMeshVertexScalarQuantity::fillLevelSetData() uses ManagedBuffers
 }
 
 VolumeCellType VolumeMesh::cellType(size_t i) const {

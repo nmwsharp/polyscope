@@ -41,6 +41,10 @@ public:
   virtual void createProgram() override;
 
   void buildNodeInfoGUI(size_t nInd) override;
+
+  // Transient gathered buffers for rendering (also shared when used as a node radius quantity)
+  render::ManagedBuffer<float> edgeTailValues;
+  render::ManagedBuffer<float> edgeTipValues;
 };
 
 

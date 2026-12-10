@@ -40,6 +40,10 @@ public:
 
   CurveNetwork* createCurveNetworkFromSeams(std::string structureName = "");
 
+  // Transient gathered buffers for rendering (also shared by texture quantities using this param)
+  render::ManagedBuffer<glm::vec2> triangleCoords;
+  render::ManagedBuffer<float> triangleFaceIslandLabels;
+
 protected:
   std::shared_ptr<render::ShaderProgram> program;
 

@@ -45,6 +45,10 @@ public:
   virtual void buildColorOptionsUI() override;
 
   void buildVertexInfoGUI(size_t vInd) override;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<glm::vec3> triangleVertexColors;
 };
 
 // ========================================================
@@ -59,6 +63,10 @@ public:
   virtual void buildColorOptionsUI() override;
 
   void buildFaceInfoGUI(size_t fInd) override;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<glm::vec3> triangleFaceColors;
 };
 
 

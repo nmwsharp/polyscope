@@ -438,7 +438,7 @@ public:
   // Draw!
   void draw() override;
   void validateData() override;
-  void syncBuffersToDeviceIfNeeded();
+  void ensureDeviceBuffersPopulated();
 
 protected:
   // Lists of attributes, uniforms, textures, and transform feedback outputs

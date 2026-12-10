@@ -62,9 +62,11 @@ std::string SurfaceScalarQuantity::niceName() { return name + " (" + definedOn +
 
 SurfaceVertexScalarQuantity::SurfaceVertexScalarQuantity(std::string name, const std::vector<float>& values_,
                                                          SurfaceMesh& mesh_, DataType dataType_)
-    : SurfaceScalarQuantity(name, mesh_, "vertex", values_, dataType_)
-
-{}
+    : SurfaceScalarQuantity(name, mesh_, "vertex", values_, dataType_),
+      triangleVertexValues(this, uniquePrefix() + "triangleVertexValues",
+                           render::gatherFrom(values, parent.triangleVertexInds)),
+      triangleAllVertexValues(this, uniquePrefix() + "triangleAllVertexValues",
+                              render::gatherFrom(values, parent.triangleAllVertexInds)) {}
 
 void SurfaceVertexScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -85,7 +87,7 @@ void SurfaceVertexScalarQuantity::createProgram() {
       );
     // clang-format on
 
-    program->setAttribute("a_value3", values.getIndexedRenderAttributeBuffer(parent.triangleAllVertexInds), &values);
+    program->setAttribute("a_value3", triangleAllVertexValues);
 
   } else {
     // common case: linear interpolation within each triangle
@@ -102,7 +104,7 @@ void SurfaceVertexScalarQuantity::createProgram() {
       );
     // clang-format on
 
-    program->setAttribute("a_value", values.getIndexedRenderAttributeBuffer(parent.triangleVertexInds), &values);
+    program->setAttribute("a_value", triangleVertexValues);
   }
 
   parent.setMeshGeometryAttributes(*program);
@@ -110,9 +112,7 @@ void SurfaceVertexScalarQuantity::createProgram() {
   program->setTextureFromColormap("t_colormap", cMap.get());
 }
 
-std::shared_ptr<render::AttributeBuffer> SurfaceVertexScalarQuantity::getAttributeBuffer() {
-  return values.getIndexedRenderAttributeBuffer(parent.triangleVertexInds);
-}
+render::ManagedBuffer<float>& SurfaceVertexScalarQuantity::getTriangleValuesBuffer() { return triangleVertexValues; }
 
 void SurfaceVertexScalarQuantity::buildVertexInfoGUI(size_t vInd) {
   ImGui::TextUnformatted(name.c_str());
@@ -127,9 +127,9 @@ void SurfaceVertexScalarQuantity::buildVertexInfoGUI(size_t vInd) {
 
 SurfaceFaceScalarQuantity::SurfaceFaceScalarQuantity(std::string name, const std::vector<float>& values_,
                                                      SurfaceMesh& mesh_, DataType dataType_)
-    : SurfaceScalarQuantity(name, mesh_, "face", values_, dataType_)
-
-{}
+    : SurfaceScalarQuantity(name, mesh_, "face", values_, dataType_),
+      triangleFaceValues(this, uniquePrefix() + "triangleFaceValues",
+                         render::gatherFrom(values, parent.triangleFaceInds)) {}
 
 void SurfaceFaceScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -146,16 +146,14 @@ void SurfaceFaceScalarQuantity::createProgram() {
     );
   // clang-format on
 
-  program->setAttribute("a_value", values.getIndexedRenderAttributeBuffer(parent.triangleFaceInds), &values);
+  program->setAttribute("a_value", triangleFaceValues);
   parent.setMeshGeometryAttributes(*program);
   render::engine->setMaterial(*program, parent.getMaterial());
   program->setTextureFromColormap("t_colormap", cMap.get());
 }
 
 
-std::shared_ptr<render::AttributeBuffer> SurfaceFaceScalarQuantity::getAttributeBuffer() {
-  return values.getIndexedRenderAttributeBuffer(parent.triangleFaceInds);
-}
+render::ManagedBuffer<float>& SurfaceFaceScalarQuantity::getTriangleValuesBuffer() { return triangleFaceValues; }
 
 void SurfaceFaceScalarQuantity::buildFaceInfoGUI(size_t fInd) {
   ImGui::TextUnformatted(name.c_str());
@@ -173,9 +171,9 @@ void SurfaceFaceScalarQuantity::buildFaceInfoGUI(size_t fInd) {
 
 SurfaceEdgeScalarQuantity::SurfaceEdgeScalarQuantity(std::string name, const std::vector<float>& values_,
                                                      SurfaceMesh& mesh_, DataType dataType_)
-    : SurfaceScalarQuantity(name, mesh_, "edge", values_, dataType_)
-
-{}
+    : SurfaceScalarQuantity(name, mesh_, "edge", values_, dataType_),
+      triangleAllEdgeValues(this, uniquePrefix() + "triangleAllEdgeValues",
+                            render::gatherFrom(values, parent.triangleAllEdgeInds)) {}
 
 void SurfaceEdgeScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -192,15 +190,13 @@ void SurfaceEdgeScalarQuantity::createProgram() {
     );
   // clang-format on
 
-  program->setAttribute("a_value3", values.getIndexedRenderAttributeBuffer(parent.triangleAllEdgeInds), &values);
+  program->setAttribute("a_value3", triangleAllEdgeValues);
   parent.setMeshGeometryAttributes(*program);
   render::engine->setMaterial(*program, parent.getMaterial());
   program->setTextureFromColormap("t_colormap", cMap.get());
 }
 
-std::shared_ptr<render::AttributeBuffer> SurfaceEdgeScalarQuantity::getAttributeBuffer() {
-  return values.getIndexedRenderAttributeBuffer(parent.triangleAllEdgeInds);
-}
+render::ManagedBuffer<float>& SurfaceEdgeScalarQuantity::getTriangleValuesBuffer() { return triangleAllEdgeValues; }
 
 void SurfaceEdgeScalarQuantity::buildEdgeInfoGUI(size_t eInd) {
   ImGui::TextUnformatted(name.c_str());
@@ -215,9 +211,9 @@ void SurfaceEdgeScalarQuantity::buildEdgeInfoGUI(size_t eInd) {
 
 SurfaceHalfedgeScalarQuantity::SurfaceHalfedgeScalarQuantity(std::string name, const std::vector<float>& values_,
                                                              SurfaceMesh& mesh_, DataType dataType_)
-    : SurfaceScalarQuantity(name, mesh_, "halfedge", values_, dataType_)
-
-{}
+    : SurfaceScalarQuantity(name, mesh_, "halfedge", values_, dataType_),
+      triangleAllHalfedgeValues(this, uniquePrefix() + "triangleAllHalfedgeValues",
+                                render::gatherFrom(values, parent.triangleAllHalfedgeInds)) {}
 
 void SurfaceHalfedgeScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -234,14 +230,14 @@ void SurfaceHalfedgeScalarQuantity::createProgram() {
     );
   // clang-format on
 
-  program->setAttribute("a_value3", values.getIndexedRenderAttributeBuffer(parent.triangleAllHalfedgeInds), &values);
+  program->setAttribute("a_value3", triangleAllHalfedgeValues);
   parent.setMeshGeometryAttributes(*program);
   render::engine->setMaterial(*program, parent.getMaterial());
   program->setTextureFromColormap("t_colormap", cMap.get());
 }
 
-std::shared_ptr<render::AttributeBuffer> SurfaceHalfedgeScalarQuantity::getAttributeBuffer() {
-  return values.getIndexedRenderAttributeBuffer(parent.triangleAllHalfedgeInds);
+render::ManagedBuffer<float>& SurfaceHalfedgeScalarQuantity::getTriangleValuesBuffer() {
+  return triangleAllHalfedgeValues;
 }
 
 void SurfaceHalfedgeScalarQuantity::buildHalfedgeInfoGUI(size_t heInd) {
@@ -257,9 +253,11 @@ void SurfaceHalfedgeScalarQuantity::buildHalfedgeInfoGUI(size_t heInd) {
 
 SurfaceCornerScalarQuantity::SurfaceCornerScalarQuantity(std::string name, const std::vector<float>& values_,
                                                          SurfaceMesh& mesh_, DataType dataType_)
-    : SurfaceScalarQuantity(name, mesh_, "corner", values_, dataType_)
-
-{}
+    : SurfaceScalarQuantity(name, mesh_, "corner", values_, dataType_),
+      triangleCornerValues(this, uniquePrefix() + "triangleCornerValues",
+                           render::gatherFrom(values, parent.triangleCornerInds)),
+      triangleAllCornerValues(this, uniquePrefix() + "triangleAllCornerValues",
+                              render::gatherFrom(values, parent.triangleAllCornerInds)) {}
 
 void SurfaceCornerScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -280,7 +278,7 @@ void SurfaceCornerScalarQuantity::createProgram() {
       );
     // clang-format on
 
-    program->setAttribute("a_value3", values.getIndexedRenderAttributeBuffer(parent.triangleAllCornerInds), &values);
+    program->setAttribute("a_value3", triangleAllCornerValues);
 
   } else {
 
@@ -296,7 +294,7 @@ void SurfaceCornerScalarQuantity::createProgram() {
     );
     // clang-format on
 
-    program->setAttribute("a_value", values.getIndexedRenderAttributeBuffer(parent.triangleCornerInds), &values);
+    program->setAttribute("a_value", triangleCornerValues);
   }
 
   parent.setMeshGeometryAttributes(*program);
@@ -304,9 +302,7 @@ void SurfaceCornerScalarQuantity::createProgram() {
   program->setTextureFromColormap("t_colormap", cMap.get());
 }
 
-std::shared_ptr<render::AttributeBuffer> SurfaceCornerScalarQuantity::getAttributeBuffer() {
-  return values.getIndexedRenderAttributeBuffer(parent.triangleCornerInds);
-}
+render::ManagedBuffer<float>& SurfaceCornerScalarQuantity::getTriangleValuesBuffer() { return triangleCornerValues; }
 
 void SurfaceCornerScalarQuantity::buildCornerInfoGUI(size_t cInd) {
   ImGui::TextUnformatted(name.c_str());
@@ -351,18 +347,7 @@ void SurfaceTextureScalarQuantity::createProgram() {
 
   parent.setMeshGeometryAttributes(*program);
 
-  // the indexing into the parameterization varies based on whether it is a corner or vertex quantity
-  switch (param.definedOn) {
-  case MeshElement::VERTEX:
-    program->setAttribute("a_tCoord", param.coords.getIndexedRenderAttributeBuffer(parent.triangleVertexInds), &param.coords);
-    break;
-  case MeshElement::CORNER:
-    program->setAttribute("a_tCoord", param.coords.getIndexedRenderAttributeBuffer(parent.triangleCornerInds), &param.coords);
-    break;
-  default:
-    // nothing
-    break;
-  }
+  program->setAttribute("a_tCoord", param.triangleCoords);
 
   program->setTextureFromBuffer("t_scalar", values);
   render::engine->setMaterial(*program, parent.getMaterial());
@@ -373,9 +358,10 @@ void SurfaceTextureScalarQuantity::createProgram() {
 
 void SurfaceTextureScalarQuantity::buildSurfaceScalarOptionsUI() { buildTextureMapOptionsUI(); }
 
-std::shared_ptr<render::AttributeBuffer> SurfaceTextureScalarQuantity::getAttributeBuffer() {
-  exception("unsupported operation -- cannot get attribute buffer for texture scalar quantity [" + this->name + "]");
-  return std::shared_ptr<render::AttributeBuffer>(nullptr);
+render::ManagedBuffer<float>& SurfaceTextureScalarQuantity::getTriangleValuesBuffer() {
+  exception("unsupported operation -- cannot get triangle values buffer for texture scalar quantity [" + this->name +
+            "]");
+  return values;
 }
 
 } // namespace polyscope

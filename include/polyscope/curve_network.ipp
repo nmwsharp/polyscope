@@ -174,7 +174,6 @@ void CurveNetwork::updateNodePositions(const V& newPositions) {
   nodePositions.resize(d.size());
   nodePositions.setDataHost(d);
   nodePositions.markHostBufferUpdated();
-  recomputeGeometryIfPopulated();
 }
 
 

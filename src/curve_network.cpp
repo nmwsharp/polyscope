@@ -25,7 +25,10 @@ CurveNetwork::CurveNetwork(std::string name, std::vector<glm::vec3> nodes_, std:
       nodePositions(this, uniquePrefix() + "nodePositions", std::move(nodes_)),
       edgeTailInds(this, uniquePrefix() + "edgeTailInds"),
       edgeTipInds(this, uniquePrefix() + "edgeTipInds"),
-      edgeCenters(this, uniquePrefix() + "edgeCenters", std::bind(&CurveNetwork::computeEdgeCenters, this)),
+      edgeCenters(this, uniquePrefix() + "edgeCenters", std::bind(&CurveNetwork::computeEdgeCenters, this),
+                  {&nodePositions, &edgeTailInds, &edgeTipInds}),
+      edgeTailPositions(this, uniquePrefix() + "edgeTailPositions", render::gatherFrom(nodePositions, edgeTailInds)),
+      edgeTipPositions(this, uniquePrefix() + "edgeTipPositions", render::gatherFrom(nodePositions, edgeTipInds)),
       color(uniquePrefix() + "#color", getNextUniqueColor()),
       radius(uniquePrefix() + "#radius", relativeValue(0.005)),
       material(uniquePrefix() + "#material", "clay")
@@ -364,14 +367,13 @@ void CurveNetwork::fillNodeGeometryBuffers(render::ShaderProgram& program) {
   } else if (haveEdgeRadiusQuantity) {
     // have just edge
     CurveNetworkEdgeScalarQuantity& edgeRadQ = resolveEdgeRadiusQuantity();
-    edgeRadQ.updateNodeAverageValues();
     program.setAttribute("a_pointRadius", edgeRadQ.nodeAverageValues);
   }
 }
 
 void CurveNetwork::fillEdgeGeometryBuffers(render::ShaderProgram& program) {
-  program.setAttribute("a_position_tail", nodePositions.getIndexedRenderAttributeBuffer(edgeTailInds), &nodePositions);
-  program.setAttribute("a_position_tip", nodePositions.getIndexedRenderAttributeBuffer(edgeTipInds), &nodePositions);
+  program.setAttribute("a_position_tail", edgeTailPositions);
+  program.setAttribute("a_position_tip", edgeTipPositions);
 
   bool haveNodeRadiusQuantity = (nodeRadiusQuantityName != "");
   bool haveEdgeRadiusQuantity = (edgeRadiusQuantityName != "");
@@ -384,9 +386,8 @@ void CurveNetwork::fillEdgeGeometryBuffers(render::ShaderProgram& program) {
   } else if (haveNodeRadiusQuantity) {
     // have just node
     CurveNetworkNodeScalarQuantity& nodeRadQ = resolveNodeRadiusQuantity();
-    program.setAttribute("a_tailRadius", nodeRadQ.values.getIndexedRenderAttributeBuffer(edgeTailInds),
-                         &nodeRadQ.values);
-    program.setAttribute("a_tipRadius", nodeRadQ.values.getIndexedRenderAttributeBuffer(edgeTipInds), &nodeRadQ.values);
+    program.setAttribute("a_tailRadius", nodeRadQ.edgeTailValues);
+    program.setAttribute("a_tipRadius", nodeRadQ.edgeTipValues);
   }
 }
 
@@ -408,8 +409,6 @@ void CurveNetwork::computeEdgeCenters() {
 }
 
 void CurveNetwork::refresh() {
-  recomputeGeometryIfPopulated();
-
   nodeProgram.reset();
   edgeProgram.reset();
   nodePickProgram.reset();
@@ -417,8 +416,6 @@ void CurveNetwork::refresh() {
   requestRedraw();
   Structure::refresh(); // call base class version, which refreshes quantities
 }
-
-void CurveNetwork::recomputeGeometryIfPopulated() { edgeCenters.recomputeIfPopulated(); }
 
 void CurveNetwork::buildPickUI(const PickResult& rawResult) {
 

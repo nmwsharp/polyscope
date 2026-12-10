@@ -47,6 +47,10 @@ public:
   virtual void drawSlice(polyscope::SlicePlane* sp) override;
 
   void buildVertexInfoGUI(size_t vInd) override;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<glm::vec3> triangleVertexColors;
 };
 
 // ========================================================
@@ -63,6 +67,10 @@ public:
   // void fillColorBuffers(render::ShaderProgram& p);
 
   void buildCellInfoGUI(size_t cInd) override;
+
+protected:
+  // Transient gathered buffer for rendering
+  render::ManagedBuffer<glm::vec3> triangleCellColors;
 };
 
 } // namespace polyscope

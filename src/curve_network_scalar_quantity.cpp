@@ -68,9 +68,9 @@ std::string CurveNetworkScalarQuantity::niceName() { return name + " (" + define
 
 CurveNetworkNodeScalarQuantity::CurveNetworkNodeScalarQuantity(std::string name, const std::vector<float>& values_,
                                                                CurveNetwork& network_, DataType dataType_)
-    : CurveNetworkScalarQuantity(name, network_, "node", values_, dataType_)
-
-{}
+    : CurveNetworkScalarQuantity(name, network_, "node", values_, dataType_),
+      edgeTailValues(this, uniquePrefix() + "edgeTailValues", render::gatherFrom(values, parent.edgeTailInds)),
+      edgeTipValues(this, uniquePrefix() + "edgeTipValues", render::gatherFrom(values, parent.edgeTipInds)) {}
 
 void CurveNetworkNodeScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -104,8 +104,8 @@ void CurveNetworkNodeScalarQuantity::createProgram() {
   }
 
   { // Fill edge color buffers
-    edgeProgram->setAttribute("a_value_tail", values.getIndexedRenderAttributeBuffer(parent.edgeTailInds), &values);
-    edgeProgram->setAttribute("a_value_tip", values.getIndexedRenderAttributeBuffer(parent.edgeTipInds), &values);
+    edgeProgram->setAttribute("a_value_tail", edgeTailValues);
+    edgeProgram->setAttribute("a_value_tip", edgeTipValues);
   }
 
   edgeProgram->setTextureFromColormap("t_colormap", cMap.get());
@@ -130,7 +130,9 @@ void CurveNetworkNodeScalarQuantity::buildNodeInfoGUI(size_t nInd) {
 CurveNetworkEdgeScalarQuantity::CurveNetworkEdgeScalarQuantity(std::string name, const std::vector<float>& values_,
                                                                CurveNetwork& network_, DataType dataType_)
     : CurveNetworkScalarQuantity(name, network_, "edge", values_, dataType_),
-      nodeAverageValues(this, uniquePrefix() + "#nodeAverageValues") {}
+      nodeAverageValues(this, uniquePrefix() + "#nodeAverageValues",
+                        std::bind(&CurveNetworkEdgeScalarQuantity::updateNodeAverageValues, this),
+                        {&values, &parent.edgeTailInds, &parent.edgeTipInds}) {}
 
 void CurveNetworkEdgeScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -161,7 +163,6 @@ void CurveNetworkEdgeScalarQuantity::createProgram() {
   parent.fillNodeGeometryBuffers(*nodeProgram);
 
   { // Fill node color buffers
-    updateNodeAverageValues();
     nodeProgram->setAttribute("a_value", nodeAverageValues);
   }
 
@@ -176,14 +177,10 @@ void CurveNetworkEdgeScalarQuantity::createProgram() {
 }
 
 void CurveNetworkEdgeScalarQuantity::updateNodeAverageValues() {
-  // NOTE: we don't have any caching or dirty-marking on this, so it is likely getting recomputed more often than
-  // necessary
-
   parent.edgeTailInds.ensureHostBufferPopulated();
   parent.edgeTipInds.ensureHostBufferPopulated();
   values.ensureHostBufferPopulated();
   nodeAverageValues.resize(parent.nNodes());
-  nodeAverageValues.ensureHostBufferPopulated();
 
   if (dataType == DataType::CATEGORICAL) {
     // uncommon case: take the mode of adjacent values

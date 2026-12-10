@@ -2591,18 +2591,18 @@ void GLShaderProgram::activateTextures() {
   }
 }
 
-void GLShaderProgram::syncBuffersToDeviceIfNeeded() {
+void GLShaderProgram::ensureDeviceBuffersPopulated() {
   for (auto& attr : attributes) {
-    if (attr.sourceManagedBuffer) attr.sourceManagedBuffer->syncToDeviceIfNeeded();
+    if (attr.sourceManagedBuffer) attr.sourceManagedBuffer->ensureDeviceBufferPopulated();
   }
   for (auto& tex : textures) {
-    if (tex.sourceManagedBuffer) tex.sourceManagedBuffer->syncToDeviceIfNeeded();
+    if (tex.sourceManagedBuffer) tex.sourceManagedBuffer->ensureDeviceBufferPopulated();
   }
-  if (indexSourceManagedBuffer) indexSourceManagedBuffer->syncToDeviceIfNeeded();
+  if (indexSourceManagedBuffer) indexSourceManagedBuffer->ensureDeviceBufferPopulated();
 }
 
 void GLShaderProgram::draw() {
-  syncBuffersToDeviceIfNeeded();
+  ensureDeviceBuffersPopulated();
   validateData();
 
   useGLProgram(compiledProgram->getHandle());

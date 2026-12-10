@@ -124,6 +124,12 @@ public:
   render::ManagedBuffer<glm::vec3> defaultFaceTangentBasisX;
   render::ManagedBuffer<glm::vec3> defaultFaceTangentBasisY;
 
+  // Transient gathered buffers for rendering, lazily gathered on GPU from the canonical buffers above
+  render::ManagedBuffer<glm::vec3> triangleVertexPositions;
+  render::ManagedBuffer<glm::vec3> triangleFaceNormals;
+  render::ManagedBuffer<glm::vec3> triangleVertexNormals;
+  render::ManagedBuffer<glm::vec3> triangleFaceCenters;
+
 
   // === Quantity-related
   // clang-format off
@@ -360,7 +366,7 @@ private:
                                   size_t& dataSizeOut);
 
   // Picking-related
-  // This is a flat layout of first all vertices, then all faces, etc into a 
+  // This is a flat layout of first all vertices, then all faces, etc into a
   // single shared index space for picking.
   // Order of indexing: vertices, faces, edges, halfedges, corners
   // Within each set, uses either the mesh's implicit ordering, or the
@@ -395,7 +401,6 @@ private:
   // === Helper functions
 
   void initializeMeshTriangulation();
-  void recomputeGeometryIfPopulated();
 
   glm::vec2 projectToScreenSpace(glm::vec3 coord);
 

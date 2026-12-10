@@ -14,21 +14,23 @@
 namespace polyscope {
 namespace render {
 
-// forward declaration
+// forward declarations
 class ManagedBufferRegistry;
+template <typename T>
+struct GatherFromSpec;
 
 /*
  * Non-templated base class for ManagedBuffer<T>.
- * Contains all type-independent members, in particular the syncToDeviceIfNeeded() function which needs
+ * Contains all type-independent members, in particular ensureDeviceBufferPopulated() which needs
  * to be called without the type known.
  */
 class ManagedBufferBase {
 public:
   virtual ~ManagedBufferBase() = default;
 
-  // Called by ShaderProgram::draw() before issuing the GPU draw call.
-  // Pushes host data to device if deviceBufferValid is false and hostBufferValid is true.
-  virtual void syncToDeviceIfNeeded() = 0;
+  // Ensure the GPU-side buffer is allocated and holds current data (running computeFunc() if needed/stale
+  // and uploading host data if deviceBufferValid is false). Called by ShaderProgram::draw() before drawing.
+  virtual void ensureDeviceBufferPopulated() = 0;
 
   const std::string name;
   const uint64_t uniqueID;
@@ -43,6 +45,8 @@ protected:
   bool deviceBufferTypeIsTexture() const;
   void checkDeviceBufferTypeIs(DeviceBufferType targetType) const;
   void checkDeviceBufferTypeIsTexture() const;
+  bool hasStaleDependency() const;
+  void recordDependencyVersions();
 
   // True when the buffer has no valid data on host or device and is waiting to be computed.
   bool isInNeedsComputeState() const { return !hostBufferValid && !deviceBufferValid && dataGetsComputed; }
@@ -52,9 +56,13 @@ protected:
   bool dataGetsComputed;             // if true, the value gets computed on-demand by calling computeFunc()
   std::function<void()> computeFunc; // (optional) callback which populates the buffer
 
-  bool hostBufferValid;          // true if host-side data is current
-  bool deviceBufferValid;        // true if device-side buffer is allocated and holds current data
-  bool indexedViewsValid = true; // true if all indexed views are up to date with current data
+  // Pull-based dependency tracking: each entry records an upstream ManagedBuffer and the dataVersion last
+  // observed when this buffer was computed. Checked recursively in hasStaleDependency().
+  uint64_t dataVersion = 1;
+  std::vector<std::pair<ManagedBufferBase*, uint64_t>> dependencies;
+
+  bool hostBufferValid;   // true if host-side data is current
+  bool deviceBufferValid; // true if device-side buffer is allocated and holds current data
 
   // Explicit size and capacity.
   // Invariant: when hostBufferValid, data.size() == managedCapacity (the vector is always kept at full
@@ -80,7 +88,8 @@ protected:
  *      (a) mirroring the buffer to the GPU/rendering framework
  *      (b) allowing external users to update data either on the CPU- or GPU-side, and updating mirrored copies
  * appropriately
- *      (c) managing _indexed_ data, which gets expanded according to some index set for access at rendering time.
+ *      (c) lazily computing derived buffers (including GPU-gathered buffers) with pull-based dependency
+ *          tracking on upstream buffers.
  *
  * Most often this class is used to hold structure/quantity data passed in by the user, such as a scalar quantity, but
  * it also sometimes holds automatically-computed values within Polyscope, such as a vertex normal buffer for
@@ -101,8 +110,16 @@ public:
   // Manage a buffer of data which is explicitly set externally.
   ManagedBuffer(ManagedBufferRegistry* registry, const std::string& name, std::vector<T> data);
 
-  // Manage a buffer of data which gets computed lazily
-  ManagedBuffer(ManagedBufferRegistry* registry, const std::string& name, std::function<void()> computeFunc);
+  // Manage a buffer of data which gets computed lazily on demand (on host or on device).
+  // Optional `dependencies` are upstream ManagedBuffers whose mutations automatically mark this buffer
+  // stale so it recomputes on next access or draw.
+  ManagedBuffer(ManagedBufferRegistry* registry, const std::string& name, std::function<void()> computeFunc,
+                std::vector<ManagedBufferBase*> dependencies = {});
+
+  // Manage a lazy GPU-gathered buffer: out[i] = source[indices[i]].
+  // Pass render::gatherFrom(source, indices). Automatically tracks dependencies on both `source`
+  // and `indices` and recomputes on-device via Engine::gatherIndexedAttributeBuffer().
+  ManagedBuffer(ManagedBufferRegistry* registry, const std::string& name, GatherFromSpec<T> gatherSpec);
 
   ~ManagedBuffer();
 
@@ -121,10 +138,11 @@ public:
   // may want to allocate a larger capacity to avoid expensive re-allocation each time.
 
   // Get the size of the data in the buffer. Always <= capacity().
+  // For lazy/computed buffers, reflects the size as of the most recent compute (0 before first compute).
   size_t size() const;
 
   // Get the capacity of the buffer. The maximum size the buffer can be resized to without triggering a reallocation.
-  // Always >= size().
+  // Always >= size(). For lazy/computed buffers, reflects the capacity as of the most recent compute/setCapacity().
   size_t capacity() const;
 
   // Set the managed capacity to newCapacity. Unlike resize(), which grows capacity via amortized
@@ -190,8 +208,8 @@ public:
 
   // Copy newData into the host buffer. Errors if newData.size() > capacity() — call resize() or
   // setCapacity() first if needed. Does not change capacity. Marks any allocated device buffers
-  // and indexed views as needing lazy sync on the next draw, and triggers a redraw. Prefer this
-  // over setHostValue() for bulk writes.
+  // as needing lazy sync on the next draw, and triggers a redraw. Prefer this over setHostValue()
+  // for bulk writes.
   void setDataHost(const std::vector<T>& newData);
 
   // Returns a full copy of the host data, populating it from device if needed.
@@ -239,37 +257,13 @@ public:
   // re-fill the buffer if necessary. This function is only meaningful in the case where `dataGetsComputed = true`.
   void recomputeIfPopulated();
 
-  // Sync host data to the device buffer if not up to date
-  void syncToDeviceIfNeeded() override;
-
   // Get an info string for debugging
   std::string summaryString() const;
 
   // Throw exception if the buffer contains any values which are NaN or Inf as in polyscope::isInvalidValue().
   void checkInvalidValues();
 
-  // ========================================================================
-  // == Indexed views
-  // ========================================================================
-
-  // For some data (e.g. values a vertices of a mesh), we store the data in a canonical ordering (one value per
-  // vertex), but need to index it at render time according to some specified list of indices (one value per
-  // triangle corner). Rendering frameworks _do_ have explicit support for this case (e.g. IndexedArray DrawMode in
-  // openGL), but for various reasons it does not make sense to use those features. Instead, we explicitly expand
-  // out the data into a render buffer for drawing as view[i] = data[indices[i]].
-  //
-  // If such an index is used, it should be set to the `indices` argument below, and this class will automatically
-  // handle expanding out the indexed data to populate the returned buffer. External callers can still update the
-  // data directly on the host, and this class will handle updating an indexed version of the data for drawing.
-  //
-  // Internally, these indexed views are cached. It is safe to call this function many times, after the first the
-  // same view will be returned repeatedly at no additional cost.
-  std::shared_ptr<render::AttributeBuffer> getIndexedRenderAttributeBuffer(ManagedBuffer<uint32_t>& indices);
-
-  // Get a copy of the data viewed through an index, such that view[i] = data[indices[i]].
-  //
-  // This follows the same logic as above, but rather than returning a render buffer it simply returns a host-side
-  // copy (which is not cached).
+  // Get a host-side copy of the data viewed through an index, such that view[i] = data[indices[i]].
   std::vector<T> getIndexedDataCopy(ManagedBuffer<uint32_t>& indices);
 
 
@@ -277,48 +271,43 @@ public:
   // == Direct access to the GPU (device-side) render buffers
   // ========================================================================
 
-  // NOTE: this is only for attribute-accessed buffers (DeviceBufferType::Attribute). See the variants below for
-  // textures.
-
   // NOTE: This class follows a lazy-sync policy: once the render buffer is allocated, it is kept up to date
-  // with host-side changes lazily — the actual GPU upload happens in syncToDeviceIfNeeded(), which is called
-  // by ShaderProgram::draw() just before the draw call. External writes to the GPU buffer (via
-  // markRenderAttributeBufferUpdated()) invalidate the host copy until ensureHostBufferPopulated() is called.
+  // with host-side changes lazily — the actual GPU upload/recompute happens in ensureDeviceBufferPopulated(),
+  // which is called by ShaderProgram::draw() just before the draw call (and by getRender*Buffer()).
+  // External writes to the GPU buffer (via markDeviceBufferUpdated()) invalidate the host copy until
+  // ensureHostBufferPopulated() is called.
 
-  // Get a reference to the underlying GPU-side attribute buffer.
-  // Once this reference is created, it will be lazily kept up to date with any host-side changes before drawing.
-  // (Note that if you write to this buffer externally, you MUST call markRenderAttributeBufferUpdated() below.)
+  // Ensure the device-side attribute or texture buffer is allocated and holds current data,
+  // running computeFunc() if needed/stale and uploading from host if necessary.
+  void ensureDeviceBufferPopulated() override;
+
+  // Get a reference to the underlying GPU-side attribute buffer (for DeviceBufferType::Attribute),
+  // allocating and populating it on the device if needed.
+  // (Note that if you write to this buffer externally, you MUST call markDeviceBufferUpdated() below.)
   std::shared_ptr<render::AttributeBuffer> getRenderAttributeBuffer();
 
-  // Tell Polyscope that you wrote updated data into the render buffer. This MUST be called after externally writing
-  // to the buffer from getRenderBuffer() above.
-  void markRenderAttributeBufferUpdated();
-
-  // NOTE: these follow the same semantics as the attribute version above, but these apply when the buffer is a texture
-  // (DeviceBufferType::Texture1d, etc).
+  // Get a reference to the underlying GPU-side texture buffer (for DeviceBufferType::Texture1d/2d/3d),
+  // allocating and populating it on the device if needed.
+  // (Note that if you write to this buffer externally, you MUST call markDeviceBufferUpdated() below.)
   std::shared_ptr<render::TextureBuffer> getRenderTextureBuffer();
-  void markRenderTextureBufferUpdated();
+
+  // Tell Polyscope that you wrote updated data directly into the device-side attribute or texture buffer.
+  // This MUST be called after externally writing to the buffer from getRenderAttributeBuffer() /
+  // getRenderTextureBuffer() above.
+  void markDeviceBufferUpdated();
 
 
 protected:
   // Override invalidateHostBuffer to also clear the typed data vector.
   void invalidateHostBuffer();
 
-  // Sync host data to any allocated device buffer without updating indexed views.
-  // TODO: revisit this helper split (and indexed-view updating in syncToDeviceIfNeeded) once
-  // dependency tracking is implemented, as that may give us cleaner options.
-  void syncDeviceBufferIfNeeded();
+  // Execute computeFunc() and snapshot dependency versions.
+  void runComputeFunc();
 
-  // == Internal representation of indexed views
-  // NOTE: we store raw pointers to the index ManagedBuffer as cache keys. This works because if the
-  // index buffer is deleted, any ShaderProgram referencing the corresponding viewBuffer is also deleted,
-  // expiring the weak_ptr before we ever dereference `indices`.
-  std::vector<std::tuple<render::ManagedBuffer<uint32_t>*, std::weak_ptr<render::AttributeBuffer>>>
-      existingIndexedViews;
-  void updateIndexedView(ManagedBuffer<uint32_t>& indices, std::shared_ptr<render::AttributeBuffer> viewBuffer);
-  void updateIndexedViews();
-  void removeDeletedIndexedViews();
-  void invalidateIndexedViews();
+  // Resize to newSize (with amortized capacity doubling) and ensure renderAttributeBuffer is allocated
+  // at managedCapacity, without allocating or reading back host data. Useful to call before directly writing data to
+  // device. Caller is expected to write to renderAttributeBuffer and call markDeviceBufferUpdated().
+  void prepareDeviceAttributeBuffer(size_t newSize);
 
   enum class CanonicalDataSource { HostData = 0, NeedsCompute, RenderBuffer };
   CanonicalDataSource currentCanonicalDataSource();
@@ -336,6 +325,24 @@ private:
   // with this buffer rather than accessing it directly.
   std::vector<T> data;
 };
+
+
+// == Constructor specs for built-in derived ManagedBuffers
+// These are helpers to share logic for a few common-case policies for buffers whose contents are computed from other
+// buffers.
+
+// Spec passed to the ManagedBuffer constructor to create a lazy GPU-gathered buffer.
+// Construct via the named helper render::gatherFrom(source, indices).
+template <typename T>
+struct GatherFromSpec {
+  ManagedBuffer<T>& source;
+  ManagedBuffer<uint32_t>& indices;
+};
+
+template <typename T>
+GatherFromSpec<T> gatherFrom(ManagedBuffer<T>& source, ManagedBuffer<uint32_t>& indices) {
+  return GatherFromSpec<T>{source, indices};
+}
 
 
 // == Manage a store of all registered managed buffers

@@ -364,7 +364,7 @@ public:
   // Draw!
   void draw() override;
   void validateData() override;
-  void syncBuffersToDeviceIfNeeded();
+  void ensureDeviceBuffersPopulated();
 
 protected:
   // Lists of attributes and uniforms that need to be set
