@@ -296,14 +296,15 @@ public:
   // (Note that if you write to this buffer externally, you MUST call markDeviceBufferUpdated() below.)
   std::shared_ptr<render::TextureBuffer> getRenderTextureBuffer();
 
-  // Resize to newSize (with amortized capacity doubling) and ensure renderAttributeBuffer is allocated
-  // at managedCapacity, without allocating or reading back host data. Useful before writing directly
-  // to the device buffer (e.g. from a GPU computeFunc); call markDeviceBufferUpdated() after writing.
-  std::shared_ptr<render::AttributeBuffer> prepareDeviceAttributeBuffer(size_t newSize);
+  // Resize to newSize (with amortized capacity doubling) and return renderAttributeBuffer allocated
+  // at managedCapacity, discarding any existing host or device data (no host readback or allocation).
+  // The caller MUST overwrite all newSize elements in the returned buffer and call markDeviceBufferUpdated()
+  // afterward; otherwise the buffer is left with no valid data.
+  std::shared_ptr<render::AttributeBuffer> getRenderAttributeBufferForOverwrite(size_t newSize);
 
   // Tell Polyscope that you wrote updated data directly into the device-side attribute or texture buffer.
   // This MUST be called after externally writing to the buffer from getRenderAttributeBuffer() /
-  // getRenderTextureBuffer() / prepareDeviceAttributeBuffer() above.
+  // getRenderTextureBuffer() / getRenderAttributeBufferForOverwrite() above.
   void markDeviceBufferUpdated();
 
 
