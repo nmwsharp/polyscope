@@ -395,7 +395,7 @@ void CurveNetwork::computeEdgeCenters() {
   std::shared_ptr<render::AttributeBuffer> posBuf = nodePositions.getRenderAttributeBuffer();
   std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBuffer();
   std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBuffer();
-  std::shared_ptr<render::AttributeBuffer> dstBuf = edgeCenters.prepareDeviceAttributeBuffer(nEdges());
+  std::shared_ptr<render::AttributeBuffer> dstBuf = edgeCenters.getRenderAttributeBufferForOverwrite(nEdges());
   render::engine->averageIndexedPairsVec3(posBuf, tailBuf, tipBuf, dstBuf, nEdges());
   edgeCenters.markDeviceBufferUpdated();
 }

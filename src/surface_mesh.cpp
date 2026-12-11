@@ -507,7 +507,7 @@ void SurfaceMesh::computeFaceNormals() {
   std::shared_ptr<render::AttributeBuffer> posBuf = vertexPositions.getRenderAttributeBuffer();
   std::shared_ptr<render::AttributeBuffer> startBuf = faceIndsStart.getRenderAttributeBuffer();
   std::shared_ptr<render::AttributeBuffer> entriesBuf = faceIndsEntries.getRenderAttributeBuffer();
-  std::shared_ptr<render::AttributeBuffer> dstBuf = faceNormals.prepareDeviceAttributeBuffer(nFaces());
+  std::shared_ptr<render::AttributeBuffer> dstBuf = faceNormals.getRenderAttributeBufferForOverwrite(nFaces());
   render::engine->computePolygonNormalsCSR(posBuf, startBuf, entriesBuf, dstBuf, nFaces());
   faceNormals.markDeviceBufferUpdated();
 }
@@ -518,7 +518,7 @@ void SurfaceMesh::computeFaceCenters() {
   std::shared_ptr<render::AttributeBuffer> posBuf = vertexPositions.getRenderAttributeBuffer();
   std::shared_ptr<render::AttributeBuffer> startBuf = faceIndsStart.getRenderAttributeBuffer();
   std::shared_ptr<render::AttributeBuffer> entriesBuf = faceIndsEntries.getRenderAttributeBuffer();
-  std::shared_ptr<render::AttributeBuffer> dstBuf = faceCenters.prepareDeviceAttributeBuffer(nFaces());
+  std::shared_ptr<render::AttributeBuffer> dstBuf = faceCenters.getRenderAttributeBufferForOverwrite(nFaces());
   render::engine->averageIndexedCSRVec3(posBuf, startBuf, entriesBuf, dstBuf, nFaces());
   faceCenters.markDeviceBufferUpdated();
 }
