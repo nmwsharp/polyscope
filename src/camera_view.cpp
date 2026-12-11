@@ -263,7 +263,6 @@ void CameraView::fillCameraWidgetGeometry(render::ShaderProgram* nodeProgram, re
 
     std::vector<glm::vec3> positions;
     std::vector<glm::vec3> normals;
-    std::vector<glm::vec3> bcoord;
     std::vector<glm::vec3> cullPos;
 
     auto addPolygon = [&](std::vector<glm::vec3> vertices) {
@@ -286,11 +285,6 @@ void CameraView::fillCameraWidgetGeometry(render::ShaderProgram* nodeProgram, re
         normals.push_back(faceN);
         normals.push_back(faceN);
 
-        // Bary coords
-        bcoord.push_back(glm::vec3{1., 0., 0.});
-        bcoord.push_back(glm::vec3{0., 1., 0.});
-        bcoord.push_back(glm::vec3{0., 0., 1.});
-
         // Cull position
         cullPos.push_back(root);
         cullPos.push_back(root);
@@ -312,7 +306,6 @@ void CameraView::fillCameraWidgetGeometry(render::ShaderProgram* nodeProgram, re
       // // this is not actually used, but it only gets optimized out on some platforms, not all
       pickFrameProgram->setAttribute("a_vertexNormals", normals);
     }
-    pickFrameProgram->setAttribute("a_barycoord", bcoord);
 
     size_t nFaces = 7;
     std::vector<glm::vec3> faceColor(3 * nFaces, pickColor);

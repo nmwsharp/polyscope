@@ -74,9 +74,8 @@ public:
   render::ManagedBuffer<uint32_t> triangleCellInds;   // on the split, triangulated mesh [3 * nTriFace]
 
   // internal triangle data for rendering
-  render::ManagedBuffer<glm::vec3> baryCoord;  // on the split, triangulated mesh [3 * nTriFace]
-  render::ManagedBuffer<glm::vec3> edgeIsReal; // on the split, triangulated mesh [3 * nTriFace]
-  render::ManagedBuffer<float> faceType;       // on the split, triangulated mesh [3 * nTriFace]
+  render::ManagedBuffer<uint32_t> edgeIsReal; // per-triangle 3-bit mask (bits 0..2 = edge real) [nTriFace]
+  render::ManagedBuffer<float> faceType;      // on the split, triangulated mesh [3 * nTriFace]
 
   // other internally-computed geometry
   render::ManagedBuffer<glm::vec3> faceNormals;

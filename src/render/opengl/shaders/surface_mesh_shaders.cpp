@@ -23,7 +23,6 @@ const ShaderStageSpecification FLEX_MESH_VERT_SHADER = {
     {
         {"a_vertexPositions", RenderDataType::Vector3Float},
         {"a_vertexNormals", RenderDataType::Vector3Float},
-        {"a_barycoord", RenderDataType::Vector3Float},
     },
 
     {}, // textures
@@ -39,7 +38,6 @@ R"(
         
         in vec3 a_vertexPositions;
         in vec3 a_vertexNormals;
-        in vec3 a_barycoord;
         out vec3 a_barycoordToFrag;
         out vec3 a_vertexNormalToFrag;
         
@@ -50,6 +48,8 @@ R"(
             gl_Position = u_projMatrix * u_modelView * vec4(a_vertexPositions,1.);
             
             a_vertexNormalToFrag = mat3(u_modelView) * a_vertexNormals;
+            int corner = gl_VertexID % 3;
+            vec3 a_barycoord = vec3(float(corner == 0), float(corner == 1), float(corner == 2));
             a_barycoordToFrag = a_barycoord;
 
             ${ VERT_ASSIGNMENTS }$
@@ -494,14 +494,17 @@ const ShaderReplacementRule MESH_WIREFRAME_FROM_BARY(
     /* rule name */ "MESH_WIREFRAME_FROM_BARY",
     { /* replacement sources */
       {"VERT_DECLARATIONS", R"(
-          in vec3 a_edgeIsReal;
-          out vec3 a_edgeIsRealToFrag;
+          uniform usamplerBuffer t_edgeIsReal;
+          flat out vec3 a_edgeIsRealToFrag;
         )"},
       {"VERT_ASSIGNMENTS", R"(
-          a_edgeIsRealToFrag = a_edgeIsReal;
+          uint edgeMask = texelFetch(t_edgeIsReal, gl_VertexID / 3).r;
+          a_edgeIsRealToFrag = vec3(float((edgeMask & 1u) != 0u),
+                                    float((edgeMask & 2u) != 0u),
+                                    float((edgeMask & 4u) != 0u));
         )"},
       {"FRAG_DECLARATIONS", R"(
-          in vec3 a_edgeIsRealToFrag;
+          flat in vec3 a_edgeIsRealToFrag;
         )"},
       {"APPLY_WIREFRAME", R"(
           vec3 wireframe_UVW = a_barycoordToFrag;
@@ -509,10 +512,10 @@ const ShaderReplacementRule MESH_WIREFRAME_FROM_BARY(
       )"},
     },
     /* uniforms */ { },
-    /* attributes */ {
-      {"a_edgeIsReal", RenderDataType::Vector3Float},
-    },
-    /* textures */ {}
+    /* attributes */ { },
+    /* textures */ {
+      {"t_edgeIsReal", ShaderTextureType::TextureBuffer},
+    }
 );
 
 const ShaderReplacementRule MESH_WIREFRAME(

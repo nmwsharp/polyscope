@@ -94,9 +94,9 @@ public:
 
   // connectivity / indices
   // (end users probably should not mess with these)
-  render::ManagedBuffer<uint32_t> faceIndsStart;           // CSR offsets for faces [nFaces + 1]
-  render::ManagedBuffer<uint32_t> faceIndsEntries;         // CSR vertex indices for faces [nCorners]
-  render::ManagedBuffer<uint32_t> triangleVertexInds;      // on triangulated mesh [3 * nTriFace]
+  render::ManagedBuffer<uint32_t> faceIndsStart;         // CSR offsets for faces [nFaces + 1]
+  render::ManagedBuffer<uint32_t> faceIndsEntries;       // CSR vertex indices for faces [nCorners]
+  render::ManagedBuffer<uint32_t> triangleVertexInds;    // on triangulated mesh [3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleFaceInds;      // on triangulated mesh [3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleAllVertexInds; // on triangulated mesh, all 3 [3 * 3 * nTriFace]
 
@@ -107,8 +107,7 @@ public:
   render::ManagedBuffer<uint32_t> triangleAllCornerInds;   // on triangulated mesh, all 3 [3 * 3 * nTriFace]
 
   // internal triangle data for rendering
-  render::ManagedBuffer<glm::vec3> baryCoord;  // on the split, triangulated mesh [3 * nTriFace]
-  render::ManagedBuffer<glm::vec3> edgeIsReal; // on the split, triangulated mesh [3 * nTriFace]
+  render::ManagedBuffer<uint32_t> edgeIsReal; // per-triangle 3-bit mask (bits 0..2 = edge real) [nTriFace]
 
   // other internally-computed geometry
   render::ManagedBuffer<glm::vec3> faceNormals;
@@ -346,6 +345,7 @@ private:
   void preparePick();
 
   /// == Compute indices & geometry data
+  void computeEdgeIsReal();
   void computeTriangleCornerInds();
   void computeTriangleAllVertexInds();
   void computeTriangleAllEdgeInds();
