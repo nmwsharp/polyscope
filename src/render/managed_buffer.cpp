@@ -62,6 +62,65 @@ void ManagedBufferBase::recordDependencyVersions() {
   }
 }
 
+bool ManagedBufferBase::hasDeviceBuffer() const {
+  return renderAttributeBuffer != nullptr || renderTextureBuffer != nullptr;
+}
+
+void ManagedBufferBase::releaseDeviceBufferIfUnused() {
+  // Only drop a device buffer if we can reconstruct it later (either from host data or computeFunc),
+  // and no external owner (e.g. a ShaderProgram) holds a reference to it.
+  if (!hostBufferValid && !dataGetsComputed) return;
+
+  if (renderAttributeBuffer && renderAttributeBuffer.use_count() == 1) {
+    renderAttributeBuffer.reset();
+    deviceBufferValid = false;
+  }
+  if (renderTextureBuffer && renderTextureBuffer.use_count() == 1) {
+    renderTextureBuffer.reset();
+    deviceBufferValid = false;
+  }
+}
+
+void ManagedBufferBase::runComputeFunc() {
+  if (!dataGetsComputed) {
+    exception("ManagedBuffer " + name + " runComputeFunc() called on non-computed buffer");
+  }
+
+  // This is a heuristic optimization: some common computeFuncs move data to the device to use
+  // transform feedback computation, but would wastefully leave them there, even if not needed and
+  // no updates are being performed.
+  //
+  // To mitigate that case, if this is a first-time computation (dataVersion == 1), and a dependency
+  // buffer was moved to the device just for this function, release it afterwards. Subsequent calls
+  // or buffers which were already on-device aren't released, so updates stay fast.
+  bool firstCompute = (dataVersion == 1);
+  std::vector<bool> depHadDeviceBuffer;
+  if (firstCompute && !dependencies.empty()) {
+    depHadDeviceBuffer.reserve(dependencies.size());
+    for (const std::pair<ManagedBufferBase*, uint64_t>& dep : dependencies) {
+      depHadDeviceBuffer.push_back(dep.first->hasDeviceBuffer());
+    }
+  }
+
+  // Mark device buffer stale before recomputing: CPU computeFuncs leave data host-canonical for lazy
+  // upload (and reuse existing host storage), while GPU computeFuncs re-set deviceBufferValid = true.
+  deviceBufferValid = false;
+  computeFunc();
+
+  // Record dependency versions AFTER computeFunc() completes so any intermediate derived dependencies
+  // that lazily recomputed during computeFunc() have already updated their versions.
+  recordDependencyVersions();
+
+  // See above; release dependent buffers moved to device
+  if (firstCompute && !depHadDeviceBuffer.empty()) {
+    for (size_t i = 0; i < dependencies.size(); i++) {
+      if (!depHadDeviceBuffer[i]) {
+        dependencies[i].first->releaseDeviceBufferIfUnused();
+      }
+    }
+  }
+}
+
 
 // === ManagedBuffer<T> implementations ===
 
@@ -301,23 +360,6 @@ std::shared_ptr<render::AttributeBuffer> ManagedBuffer<T>::prepareDeviceAttribut
   return renderAttributeBuffer;
 }
 
-
-template <typename T>
-void ManagedBuffer<T>::runComputeFunc() {
-  if (!dataGetsComputed) {
-    exception("ManagedBuffer " + name + " runComputeFunc() called on non-computed buffer");
-  }
-
-  // Mark device buffer stale before recomputing: CPU computeFuncs leave data host-canonical for lazy
-  // upload (and reuse existing host storage), while GPU computeFuncs re-set deviceBufferValid = true.
-  deviceBufferValid = false;
-  computeFunc();
-
-  // Record dependency versions AFTER computeFunc() completes so any intermediate derived dependencies
-  // that lazily recomputed during computeFunc() have already updated their versions.
-  recordDependencyVersions();
-}
-
 template <typename T>
 void ManagedBuffer<T>::ensureHostBufferPopulated() {
 
@@ -408,8 +450,7 @@ void ManagedBuffer<T>::ensureDeviceBufferPopulated() {
     // the logic below will do the right thing in either case
   }
 
-  bool hasDeviceBuffer = (renderAttributeBuffer || renderTextureBuffer);
-  if (hasDeviceBuffer && deviceBufferValid) return;
+  if (hasDeviceBuffer() && deviceBufferValid) return;
 
   // Populate from host data (will throw if neither host nor device has valid data)
   ensureHostBufferPopulated();
