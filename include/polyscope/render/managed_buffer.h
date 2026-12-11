@@ -32,6 +32,9 @@ public:
   // and uploading host data if deviceBufferValid is false). Called by ShaderProgram::draw() before drawing.
   virtual void ensureDeviceBufferPopulated() = 0;
 
+  // Returns true if a GPU-side attribute or texture buffer is currently allocated.
+  bool hasDeviceBuffer() const;
+
   const std::string name;
   const uint64_t uniqueID;
 
@@ -47,6 +50,8 @@ protected:
   void checkDeviceBufferTypeIsTexture() const;
   bool hasStaleDependency() const;
   void recordDependencyVersions();
+  void releaseDeviceBufferIfUnused();
+  void runComputeFunc();
 
   // True when the buffer has no valid data on host or device and is waiting to be computed.
   bool isInNeedsComputeState() const { return !hostBufferValid && !deviceBufferValid && dataGetsComputed; }
@@ -305,9 +310,6 @@ public:
 protected:
   // Override invalidateHostBuffer to also clear the typed data vector.
   void invalidateHostBuffer();
-
-  // Execute computeFunc() and snapshot dependency versions.
-  void runComputeFunc();
 
   enum class CanonicalDataSource { HostData = 0, NeedsCompute, RenderBuffer };
   CanonicalDataSource currentCanonicalDataSource();
