@@ -85,11 +85,6 @@ public:
   virtual std::string typeName() override;
   virtual void refresh() override;
 
-  // Mesh connectivity
-  // (end users probably should not mess with theses)
-  std::vector<uint32_t> faceIndsStart;
-  std::vector<uint32_t> faceIndsEntries;
-
   // == Geometric quantities
   // (actually, these are wrappers around the private raw data members, but external users should interact with these
   // wrappers)
@@ -98,7 +93,10 @@ public:
   render::ManagedBuffer<glm::vec3> vertexPositions;
 
   // connectivity / indices
-  render::ManagedBuffer<uint32_t> triangleVertexInds;    // on triangulated mesh [3 * nTriFace]
+  // (end users probably should not mess with these)
+  render::ManagedBuffer<uint32_t> faceIndsStart;           // CSR offsets for faces [nFaces + 1]
+  render::ManagedBuffer<uint32_t> faceIndsEntries;         // CSR vertex indices for faces [nCorners]
+  render::ManagedBuffer<uint32_t> triangleVertexInds;      // on triangulated mesh [3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleFaceInds;      // on triangulated mesh [3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleAllVertexInds; // on triangulated mesh, all 3 [3 * 3 * nTriFace]
 

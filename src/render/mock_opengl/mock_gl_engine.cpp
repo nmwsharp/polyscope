@@ -2106,6 +2106,10 @@ std::string MockGLEngine::programKeyFromRules(const std::string& programName, co
     for (const std::string& s : defaultRules_process) builder << s << "# ";
     break;
   }
+  case ShaderReplacementDefaults::Compute: {
+    for (const std::string& s : defaultRules_compute) builder << s << "# ";
+    break;
+  }
   case ShaderReplacementDefaults::None: {
     break;
   }
@@ -2158,6 +2162,10 @@ std::shared_ptr<GLCompiledProgram> MockGLEngine::getCompiledProgram(const std::s
     }
     case ShaderReplacementDefaults::Process: {
       fullCustomRules.insert(fullCustomRules.end(), defaultRules_process.begin(), defaultRules_process.end());
+      break;
+    }
+    case ShaderReplacementDefaults::Compute: {
+      fullCustomRules.insert(fullCustomRules.end(), defaultRules_compute.begin(), defaultRules_compute.end());
       break;
     }
     case ShaderReplacementDefaults::None: {
@@ -2402,6 +2410,40 @@ void MockGLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer>
   }
   if (!dst->isSet() || dst->getBufferSize() < nIndices) {
     dst->setBufferSize(nIndices);
+  }
+}
+
+void MockGLEngine::computePolygonNormalsCSR(std::shared_ptr<AttributeBuffer> positions,
+                                            std::shared_ptr<AttributeBuffer> starts,
+                                            std::shared_ptr<AttributeBuffer> entries,
+                                            std::shared_ptr<AttributeBuffer> dstNormals, size_t count) {
+  if (!positions || !starts || !entries || !dstNormals) {
+    exception("computePolygonNormalsCSR(): null buffer");
+  }
+  if (!dstNormals->isSet() || dstNormals->getBufferSize() < count) {
+    dstNormals->setBufferSize(count);
+  }
+}
+
+void MockGLEngine::averageIndexedCSRVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> starts,
+                                         std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dst,
+                                         size_t count) {
+  if (!src || !starts || !entries || !dst) {
+    exception("averageIndexedCSRVec3(): null buffer");
+  }
+  if (!dst->isSet() || dst->getBufferSize() < count) {
+    dst->setBufferSize(count);
+  }
+}
+
+void MockGLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
+                                           std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
+                                           size_t count) {
+  if (!src || !indsA || !indsB || !dst) {
+    exception("averageIndexedPairsVec3(): null buffer");
+  }
+  if (!dst->isSet() || dst->getBufferSize() < count) {
+    dst->setBufferSize(count);
   }
 }
 

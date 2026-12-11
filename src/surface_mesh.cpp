@@ -33,6 +33,8 @@ vertexPositions(           this, uniquePrefix() + "vertexPositions"),
 
 // connectivity / indices
 // (triangle and face inds are always computed initially when we triangulate the mesh)
+faceIndsStart(             this, uniquePrefix() + "faceIndsStart"),
+faceIndsEntries(           this, uniquePrefix() + "faceIndsEntries"),
 triangleVertexInds(        this, uniquePrefix() + "triangleVertexInds"),
 triangleFaceInds(          this, uniquePrefix() + "triangleFaceInds"),
 triangleAllVertexInds(     this, uniquePrefix() + "triangleAllVertexInds",       std::bind(&SurfaceMesh::computeTriangleAllVertexInds, this)),
@@ -46,8 +48,8 @@ baryCoord(              this, uniquePrefix() + "baryCoord"),
 edgeIsReal(             this, uniquePrefix() + "edgeIsReal"),
 
 // other internally-computed geometry
-faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&SurfaceMesh::computeFaceNormals, this), {&vertexPositions}),
-faceCenters(            this, uniquePrefix() + "faceCenters",         std::bind(&SurfaceMesh::computeFaceCenters, this), {&vertexPositions}),
+faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&SurfaceMesh::computeFaceNormals, this), {&vertexPositions, &faceIndsStart, &faceIndsEntries}),
+faceCenters(            this, uniquePrefix() + "faceCenters",         std::bind(&SurfaceMesh::computeFaceCenters, this), {&vertexPositions, &faceIndsStart, &faceIndsEntries}),
 faceAreas(              this, uniquePrefix() + "faceAreas",           std::bind(&SurfaceMesh::computeFaceAreas, this), {&vertexPositions}),
 vertexNormals(          this, uniquePrefix() + "vertexNormals",       std::bind(&SurfaceMesh::computeVertexNormals, this), {&faceNormals, &faceAreas}),
 vertexAreas(            this, uniquePrefix() + "vertexAreas",         std::bind(&SurfaceMesh::computeVertexAreas, this), {&faceAreas}),
@@ -80,8 +82,10 @@ SurfaceMesh::SurfaceMesh(std::string name_, const std::vector<glm::vec3>& vertex
 
   vertexPositions.resize(vertexPositions_.size());
   vertexPositions.setDataHost(vertexPositions_);
-  faceIndsEntries = faceIndsEntries_;
-  faceIndsStart = faceIndsStart_;
+  faceIndsEntries.resize(faceIndsEntries_.size());
+  faceIndsEntries.setDataHost(faceIndsEntries_);
+  faceIndsStart.resize(faceIndsStart_.size());
+  faceIndsStart.setDataHost(faceIndsStart_);
 
   vertexPositions.checkInvalidValues();
   computeConnectivityData();
@@ -103,19 +107,28 @@ SurfaceMesh::SurfaceMesh(std::string name_, const std::vector<glm::vec3>& vertex
 
 void SurfaceMesh::nestedFacesToFlat(const std::vector<std::vector<size_t>>& nestedInds) {
 
-  faceIndsStart.clear();
-  faceIndsEntries.clear();
-  faceIndsStart.push_back(0);
+  std::vector<uint32_t> starts;
+  std::vector<uint32_t> entries;
+  starts.reserve(nestedInds.size() + 1);
+  starts.push_back(0);
 
   for (const std::vector<size_t>& face : nestedInds) {
     for (size_t iV : face) {
-      faceIndsEntries.push_back(iV);
+      entries.push_back(static_cast<uint32_t>(iV));
     }
-    faceIndsStart.push_back(faceIndsEntries.size());
+    starts.push_back(static_cast<uint32_t>(entries.size()));
   }
+
+  faceIndsStart.resize(starts.size());
+  faceIndsStart.setDataHost(starts);
+  faceIndsEntries.resize(entries.size());
+  faceIndsEntries.setDataHost(entries);
 }
 
 void SurfaceMesh::computeConnectivityData() {
+
+  faceIndsStart.ensureHostBufferPopulated();
+  faceIndsEntries.ensureHostBufferPopulated();
 
   // some number-of-elements arithmetic
   size_t numFaces = faceIndsStart.size() - 1;
@@ -129,7 +142,7 @@ void SurfaceMesh::computeConnectivityData() {
   edgeIsReal.resize(3 * nFacesTriangulationCount);
 
   // validate the face-vertex indices
-  for (size_t iV : faceIndsEntries) {
+  for (uint32_t iV : faceIndsEntries) {
     if (iV >= vertexPositions.size())
       exception("SurfaceMesh " + name + " has face vertex index " + std::to_string(iV) +
                 " out of bounds for number of vertices " + std::to_string(vertexPositions.size()));
@@ -138,15 +151,15 @@ void SurfaceMesh::computeConnectivityData() {
   // construct the triangualted draw list and all other related data
   size_t iTriFace = 0;
   for (size_t iF = 0; iF < numFaces; iF++) {
-    size_t D = faceIndsStart[iF + 1] - faceIndsStart[iF];
+    size_t iStart = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - iStart;
 
-    size_t iStart = faceIndsStart[iF];
-    uint32_t vRoot = faceIndsEntries[iStart];
+    uint32_t vRoot = faceIndsEntries.getHostValue(iStart);
 
     // implicitly triangulate from root
     for (size_t j = 1; (j + 1) < D; j++) {
-      uint32_t vB = faceIndsEntries[iStart + j];
-      uint32_t vC = faceIndsEntries[iStart + ((j + 1) % D)];
+      uint32_t vB = faceIndsEntries.getHostValue(iStart + j);
+      uint32_t vC = faceIndsEntries.getHostValue(iStart + ((j + 1) % D));
 
       // triangle vertex indices
       triangleVertexInds.setHostValue(3 * iTriFace + 0, vRoot);
@@ -235,10 +248,11 @@ void SurfaceMesh::computeTriangleAllEdgeInds() {
     return std::make_pair(std::min(a, b), std::max(a, b));
   };
 
+  faceIndsStart.ensureHostBufferPopulated();
   size_t psEdgeInd = 0; // polyscope's edge index, iterated according to Polyscope's canonical ordering
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t start = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - start;
+    size_t start = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - start;
 
     // TODO why can't we use edges on non triangular meshes? Implement it.
 
@@ -300,10 +314,11 @@ void SurfaceMesh::countEdges() {
   };
 
   triangleVertexInds.ensureHostBufferPopulated();
+  faceIndsStart.ensureHostBufferPopulated();
   size_t psEdgeInd = 0; // polyscope's edge index, iterated according to Polyscope's canonical ordering
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t start = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - start;
+    size_t start = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - start;
 
     if (D != 3) {
       exception("SurfaceMesh " + name +
@@ -335,6 +350,7 @@ size_t SurfaceMesh::nEdges() {
 
 void SurfaceMesh::computeTriangleCornerInds() {
 
+  faceIndsStart.ensureHostBufferPopulated();
   size_t totalCount = 3 * nFacesTriangulation();
   triangleCornerInds.resize(totalCount);
   size_t idx = 0;
@@ -342,8 +358,8 @@ void SurfaceMesh::computeTriangleCornerInds() {
   bool haveCustomIndex = !cornerPerm.empty();
 
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t iStart = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - iStart;
+    size_t iStart = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - iStart;
 
     // emit the data for triangles triangulating this face
     for (size_t j = 1; (j + 1) < D; j++) {
@@ -368,19 +384,21 @@ void SurfaceMesh::computeTriangleCornerInds() {
 
 void SurfaceMesh::computeTriangleAllVertexInds() {
 
+  faceIndsStart.ensureHostBufferPopulated();
+  faceIndsEntries.ensureHostBufferPopulated();
   size_t totalCount = 3 * 3 * nFacesTriangulation();
   triangleAllVertexInds.resize(totalCount);
   size_t idx = 0;
 
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t iStart = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - iStart;
-    uint32_t vRoot = faceIndsEntries[iStart];
+    size_t iStart = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - iStart;
+    uint32_t vRoot = faceIndsEntries.getHostValue(iStart);
 
     // implicitly triangulate from root
     for (size_t j = 1; (j + 1) < D; j++) {
-      uint32_t vB = faceIndsEntries[iStart + j];
-      uint32_t vC = faceIndsEntries[iStart + ((j + 1) % D)];
+      uint32_t vB = faceIndsEntries.getHostValue(iStart + j);
+      uint32_t vC = faceIndsEntries.getHostValue(iStart + ((j + 1) % D));
 
       // triangle vertex indices, all three values-each
       for (size_t k = 0; k < 3; k++) {
@@ -396,6 +414,7 @@ void SurfaceMesh::computeTriangleAllVertexInds() {
 
 void SurfaceMesh::computeTriangleAllHalfedgeInds() {
 
+  faceIndsStart.ensureHostBufferPopulated();
   size_t totalCount = 3 * 3 * nFacesTriangulation();
   triangleAllHalfedgeInds.resize(totalCount);
   size_t idx = 0;
@@ -403,8 +422,8 @@ void SurfaceMesh::computeTriangleAllHalfedgeInds() {
   bool haveCustomIndex = !halfedgePerm.empty();
 
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t iStart = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - iStart;
+    size_t iStart = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - iStart;
 
     // emit the data for triangles triangulating this face
     for (size_t j = 1; (j + 1) < D; j++) {
@@ -438,6 +457,7 @@ void SurfaceMesh::computeTriangleAllHalfedgeInds() {
 
 void SurfaceMesh::computeTriangleAllCornerInds() {
 
+  faceIndsStart.ensureHostBufferPopulated();
   size_t totalCount = 3 * 3 * nFacesTriangulation();
   triangleAllCornerInds.resize(totalCount);
   size_t idx = 0;
@@ -445,8 +465,8 @@ void SurfaceMesh::computeTriangleAllCornerInds() {
   bool haveCustomIndex = !cornerPerm.empty();
 
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t iStart = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - iStart;
+    size_t iStart = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - iStart;
 
     // emit the data for triangles triangulating this face
     for (size_t j = 1; (j + 1) < D; j++) {
@@ -480,82 +500,54 @@ void SurfaceMesh::computeTriangleAllCornerInds() {
 size_t SurfaceMesh::nVertices() { return vertexPositions.size(); }
 
 void SurfaceMesh::computeFaceNormals() {
+  // fancy on-device computation via transform feedback
 
-  vertexPositions.ensureHostBufferPopulated();
-
-  faceNormals.resize(nFaces());
-
-  for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t iStart = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - iStart;
-
-    glm::vec3 fN{0., 0., 0.};
-    if (D == 3) {
-      glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries[iStart + 0]);
-      glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries[iStart + 1]);
-      glm::vec3 pC = vertexPositions.getHostValue(faceIndsEntries[iStart + 2]);
-      fN = glm::cross(pB - pA, pC - pA);
-    } else {
-      for (size_t j = 0; j < D; j++) {
-        glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries[iStart + j]);
-        glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries[iStart + (j + 1) % D]);
-        glm::vec3 pC = vertexPositions.getHostValue(faceIndsEntries[iStart + (j + 2) % D]);
-        fN += glm::cross(pC - pB, pA - pB);
-      }
-    }
-    fN = glm::normalize(fN);
-    faceNormals.setHostValue(iF, fN);
-  }
-
-  faceNormals.markHostBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> posBuf = vertexPositions.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> startBuf = faceIndsStart.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> entriesBuf = faceIndsEntries.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> dstBuf = faceNormals.prepareDeviceAttributeBuffer(nFaces());
+  render::engine->computePolygonNormalsCSR(posBuf, startBuf, entriesBuf, dstBuf, nFaces());
+  faceNormals.markDeviceBufferUpdated();
 }
 
 void SurfaceMesh::computeFaceCenters() {
+  // fancy on-device computation via transform feedback
 
-  vertexPositions.ensureHostBufferPopulated();
-
-  faceCenters.resize(nFaces());
-
-  for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t start = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - start;
-    glm::vec3 faceCenter{0., 0., 0.};
-    for (size_t j = 0; j < D; j++) {
-      glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries[start + j]);
-      faceCenter += pA;
-    }
-    faceCenter /= D;
-    faceCenters.setHostValue(iF, faceCenter);
-  }
-
-  faceCenters.markHostBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> posBuf = vertexPositions.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> startBuf = faceIndsStart.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> entriesBuf = faceIndsEntries.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> dstBuf = faceCenters.prepareDeviceAttributeBuffer(nFaces());
+  render::engine->averageIndexedCSRVec3(posBuf, startBuf, entriesBuf, dstBuf, nFaces());
+  faceCenters.markDeviceBufferUpdated();
 }
 
 void SurfaceMesh::computeFaceAreas() {
 
   vertexPositions.ensureHostBufferPopulated();
+  faceIndsStart.ensureHostBufferPopulated();
+  faceIndsEntries.ensureHostBufferPopulated();
 
   faceAreas.resize(nFaces());
 
   // Loop over faces to compute face-valued quantities
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t start = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - start;
+    size_t start = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - start;
 
     // Compute a face normal
     double fA;
     if (D == 3) {
-      glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries[start + 0]);
-      glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries[start + 1]);
-      glm::vec3 pC = vertexPositions.getHostValue(faceIndsEntries[start + 2]);
+      glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + 0));
+      glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + 1));
+      glm::vec3 pC = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + 2));
       glm::vec3 fN = glm::cross(pB - pA, pC - pA);
       fA = 0.5 * glm::length(fN);
     } else {
       fA = 0;
-      glm::vec3 pRoot = vertexPositions.getHostValue(faceIndsEntries[start]);
+      glm::vec3 pRoot = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start));
       for (size_t j = 1; j + 1 < D; j++) {
-        glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries[start + j]);
-        glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries[start + j + 1]);
+        glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + j));
+        glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + j + 1));
         fA += 0.5 * glm::length(glm::cross(pA - pRoot, pB - pRoot));
       }
     }
@@ -571,6 +563,8 @@ void SurfaceMesh::computeVertexNormals() {
 
   faceNormals.ensureHostBufferPopulated();
   faceAreas.ensureHostBufferPopulated();
+  faceIndsStart.ensureHostBufferPopulated();
+  faceIndsEntries.ensureHostBufferPopulated();
 
   vertexNormals.resize(nVertices());
 
@@ -580,15 +574,15 @@ void SurfaceMesh::computeVertexNormals() {
 
   // Accumulate quantities from each face
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t start = faceIndsStart[iF];
-    size_t D = faceIndsStart[iF + 1] - start;
+    size_t start = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - start;
 
     // degenerate faces have NaN normals, skip them so they don't spread to the neighboring vertices
     glm::vec3 fN = faceNormals.getHostValue(iF);
     if (glm::any(glm::isnan(fN))) continue;
 
     for (size_t j = 0; j < D; j++) {
-      size_t iV = faceIndsEntries[start + j];
+      size_t iV = faceIndsEntries.getHostValue(start + j);
       vertexNormals.setHostValue(iV,
                                  vertexNormals.getHostValue(iV) + fN * static_cast<float>(faceAreas.getHostValue(iF)));
     }
@@ -605,6 +599,8 @@ void SurfaceMesh::computeVertexNormals() {
 void SurfaceMesh::computeVertexAreas() {
 
   faceAreas.ensureHostBufferPopulated();
+  faceIndsStart.ensureHostBufferPopulated();
+  faceIndsEntries.ensureHostBufferPopulated();
 
   vertexAreas.resize(nVertices());
 
@@ -612,10 +608,10 @@ void SurfaceMesh::computeVertexAreas() {
 
   // Accumulate quantities from each face
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t D = faceIndsStart[iF + 1] - faceIndsStart[iF];
-    size_t start = faceIndsStart[iF];
+    size_t start = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - start;
     for (size_t j = 0; j < D; j++) {
-      size_t iV = faceIndsEntries[start + j];
+      size_t iV = faceIndsEntries.getHostValue(start + j);
       vertexAreas.setHostValue(iV, vertexAreas.getHostValue(iV) + faceAreas.getHostValue(iF) / D);
     }
   }
@@ -630,17 +626,18 @@ void SurfaceMesh::computeDefaultFaceTangentBasisX() {
 
   vertexPositions.ensureHostBufferPopulated();
   faceNormals.ensureHostBufferPopulated();
+  faceIndsStart.ensureHostBufferPopulated();
+  faceIndsEntries.ensureHostBufferPopulated();
 
   defaultFaceTangentBasisX.resize(nFaces());
 
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t D = faceIndsStart[iF + 1] - faceIndsStart[iF];
+    size_t start = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - start;
     if (D != 3) exception("Default face tangent spaces only available for pure-triangular meshes");
 
-    size_t start = faceIndsStart[iF];
-
-    glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries[start + 0]);
-    glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries[start + 1]);
+    glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + 0));
+    glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + 1));
     glm::vec3 N = faceNormals.getHostValue(iF);
 
     glm::vec3 basisX = pB - pA;
@@ -661,17 +658,18 @@ void SurfaceMesh::computeDefaultFaceTangentBasisY() {
 
   vertexPositions.ensureHostBufferPopulated();
   faceNormals.ensureHostBufferPopulated();
+  faceIndsStart.ensureHostBufferPopulated();
+  faceIndsEntries.ensureHostBufferPopulated();
 
   defaultFaceTangentBasisY.resize(nFaces());
 
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t D = faceIndsStart[iF + 1] - faceIndsStart[iF];
+    size_t start = faceIndsStart.getHostValue(iF);
+    size_t D = faceIndsStart.getHostValue(iF + 1) - start;
     if (D != 3) exception("Default face tangent spaces only available for pure-triangular meshes");
 
-    size_t start = faceIndsStart[iF];
-
-    glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries[start + 0]);
-    glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries[start + 1]);
+    glm::vec3 pA = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + 0));
+    glm::vec3 pB = vertexPositions.getHostValue(faceIndsEntries.getHostValue(start + 1));
     glm::vec3 N = faceNormals.getHostValue(iF);
 
     glm::vec3 basisX = pB - pA;
@@ -1012,9 +1010,10 @@ void SurfaceMesh::setMeshPickAttributes(render::ShaderProgram& p) {
 
 
   // Build all quantities in each face
+  faceIndsStart.ensureHostBufferPopulated();
   size_t iFTri = 0;
   for (size_t iF = 0; iF < nFaces(); iF++) {
-    size_t D = faceIndsStart[iF + 1] - faceIndsStart[iF];
+    size_t D = faceIndsStart.getHostValue(iF + 1) - faceIndsStart.getHostValue(iF);
 
     glm::vec3 fColor = pick::indToVec(iF + faceGlobalPickIndStart);
 
@@ -1582,14 +1581,16 @@ SurfaceMeshPickResult SurfaceMesh::interpretPickResult(const PickResult& rawResu
     result.index = rawResult.localIndex - facePickIndStart;
 
     // TODO barycoords
-    size_t D = faceIndsStart[result.index + 1] - faceIndsStart[result.index];
+    faceIndsStart.ensureHostBufferPopulated();
+    size_t iStart = faceIndsStart.getHostValue(result.index);
+    size_t D = faceIndsStart.getHostValue(result.index + 1) - iStart;
     if (D == 3) {
 
       // gather values and project onto plane
-      size_t iStart = faceIndsStart[result.index];
-      uint32_t vA = faceIndsEntries[iStart];
-      uint32_t vB = faceIndsEntries[iStart + 1];
-      uint32_t vC = faceIndsEntries[iStart + 2];
+      faceIndsEntries.ensureHostBufferPopulated();
+      uint32_t vA = faceIndsEntries.getHostValue(iStart);
+      uint32_t vB = faceIndsEntries.getHostValue(iStart + 1);
+      uint32_t vC = faceIndsEntries.getHostValue(iStart + 2);
       glm::vec3 pA = vertexPositions.getValue(vA);
       glm::vec3 pB = vertexPositions.getValue(vB);
       glm::vec3 pC = vertexPositions.getValue(vC);

@@ -539,6 +539,18 @@ public:
   void gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indices,
                                     std::shared_ptr<AttributeBuffer> dst, size_t nIndices) override;
 
+  void computePolygonNormalsCSR(std::shared_ptr<AttributeBuffer> positions, std::shared_ptr<AttributeBuffer> starts,
+                                std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dstNormals,
+                                size_t count) override;
+
+  void averageIndexedCSRVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> starts,
+                             std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dst,
+                             size_t count) override;
+
+  void averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
+                               std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
+                               size_t count) override;
+
 protected:
   // Cached currently bound GL program handle (0 = unknown / none)
   ProgramHandle boundProgramHandle = 0;
@@ -559,8 +571,13 @@ protected:
                                                         const std::vector<std::string>& customRules,
                                                         ShaderReplacementDefaults defaults);
 
-  // Lazily created ShaderPrograms for compute operations
-  std::shared_ptr<GLShaderProgram> gatherIndexedBufferProgram;
+  // Lazily created ShaderPrograms for compute operations, keyed by shader name
+  std::unordered_map<std::string, std::shared_ptr<GLShaderProgram>> computePrograms;
+  void runTransformFeedbackCompute(const std::string& shaderName,
+                                   const std::vector<std::pair<std::string, std::shared_ptr<AttributeBuffer>>>& inputs,
+                                   const std::string& outputName, std::shared_ptr<AttributeBuffer> dst,
+                                   size_t dstMinElems, size_t drawCount,
+                                   const std::function<void(GLShaderProgram&)>& setUniforms = nullptr);
 };
 
 } // namespace backend_openGL3

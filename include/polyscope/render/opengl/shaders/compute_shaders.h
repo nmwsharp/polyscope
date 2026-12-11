@@ -9,6 +9,9 @@ namespace render {
 namespace backend_openGL3 {
 
 extern const ShaderStageSpecification GATHER_INDEXED_BUFFER_VERT_SHADER;
+extern const ShaderStageSpecification COMPUTE_POLYGON_NORMALS_CSR_VERT_SHADER;
+extern const ShaderStageSpecification AVERAGE_INDEXED_CSR_VEC3_VERT_SHADER;
+extern const ShaderStageSpecification AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER;
 
 } // namespace backend_openGL3
 } // namespace render
