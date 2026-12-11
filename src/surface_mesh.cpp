@@ -934,8 +934,6 @@ void SurfaceMesh::setMeshGeometryAttributes(render::ShaderProgram& p) {
     if (getShadeStyle() == MeshShadeStyle::Smooth) {
       p.setAttribute("a_vertexNormals", triangleVertexNormals);
     } else {
-      // these aren't actually used in in the automatically-generated case, but the shader is set up in a lazy way so
-      // it is still needed
       p.setAttribute("a_vertexNormals", triangleFaceNormals);
     }
   }
@@ -1115,13 +1113,6 @@ std::vector<std::string> SurfaceMesh::addSurfaceMeshRules(std::vector<std::strin
       if (getEdgeWidth() > 0) {
         initRules.push_back("MESH_WIREFRAME_FROM_BARY");
         initRules.push_back("MESH_WIREFRAME");
-      }
-
-      if (shadeStyle.get() == MeshShadeStyle::TriFlat) {
-        if (!hasRule(initRules, "MESH_PROPAGATE_VIEW_POS")) {
-          initRules.push_back("MESH_PROPAGATE_VIEW_POS");
-        }
-        initRules.push_back("MESH_COMPUTE_SHADE_NORMAL_FROM_VIEW_POS");
       }
 
       if (backFacePolicy.get() == BackFacePolicy::Different) {
@@ -1378,15 +1369,14 @@ void SurfaceMesh::buildCustomUI() {
       case MeshShadeStyle::Smooth:
         return "Smooth";
       case MeshShadeStyle::Flat:
-        return "Flat";
       case MeshShadeStyle::TriFlat:
-        return "Tri Flat";
+        return "Flat";
       }
       return "";
     };
 
     if (ImGui::BeginCombo("##Mode", styleName(getShadeStyle()).c_str())) {
-      for (MeshShadeStyle s : {MeshShadeStyle::Flat, MeshShadeStyle::Smooth, MeshShadeStyle::TriFlat}) {
+      for (MeshShadeStyle s : {MeshShadeStyle::Flat, MeshShadeStyle::Smooth}) {
         std::string sName = styleName(s);
         if (ImGui::Selectable(sName.c_str(), getShadeStyle() == s)) {
           setShadeStyle(s);
@@ -1833,12 +1823,22 @@ SurfaceMesh* SurfaceMesh::setBackFacePolicy(BackFacePolicy newPolicy) {
 BackFacePolicy SurfaceMesh::getBackFacePolicy() { return backFacePolicy.get(); }
 
 SurfaceMesh* SurfaceMesh::setShadeStyle(MeshShadeStyle newStyle) {
+  if (newStyle == MeshShadeStyle::TriFlat) {
+    // TriFlat is deprecated on SurfaceMesh; map to Flat
+    newStyle = MeshShadeStyle::Flat;
+  }
   shadeStyle = newStyle;
   refresh();
   requestRedraw();
   return this;
 }
-MeshShadeStyle SurfaceMesh::getShadeStyle() { return shadeStyle.get(); }
+MeshShadeStyle SurfaceMesh::getShadeStyle() {
+  if (shadeStyle.get() == MeshShadeStyle::TriFlat) {
+    // TriFlat is deprecated on SurfaceMesh; map to Flat
+    return MeshShadeStyle::Flat;
+  }
+  return shadeStyle.get();
+}
 
 SurfaceMesh* SurfaceMesh::setSelectionMode(MeshSelectionMode newMode) {
   selectionMode = newMode;
