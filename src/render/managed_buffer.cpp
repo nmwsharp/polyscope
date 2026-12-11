@@ -131,8 +131,8 @@ ManagedBuffer<T>::ManagedBuffer(ManagedBufferRegistry* registry_, const std::str
 
                       // Fancy: on-device gather via transform feedback
                       size_t nIndices = indices.size();
-                      prepareDeviceAttributeBuffer(nIndices);
-                      render::engine->gatherIndexedAttributeBuffer(srcBuf, idxBuf, renderAttributeBuffer, nIndices);
+                      std::shared_ptr<render::AttributeBuffer> dstBuf = prepareDeviceAttributeBuffer(nIndices);
+                      render::engine->gatherIndexedAttributeBuffer(srcBuf, idxBuf, dstBuf, nIndices);
                       markDeviceBufferUpdated();
                     },
                     {&gatherSpec.source, &gatherSpec.indices}) {}
@@ -291,7 +291,7 @@ void ManagedBuffer<T>::setCapacity(size_t newCapacity) {
 }
 
 template <typename T>
-void ManagedBuffer<T>::prepareDeviceAttributeBuffer(size_t newSize) {
+std::shared_ptr<render::AttributeBuffer> ManagedBuffer<T>::prepareDeviceAttributeBuffer(size_t newSize) {
   checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
   if (!renderAttributeBuffer) {
     renderAttributeBuffer = generateAttributeBuffer<T>(render::engine);
@@ -303,6 +303,7 @@ void ManagedBuffer<T>::prepareDeviceAttributeBuffer(size_t newSize) {
     renderAttributeBuffer->setBufferSize(managedCapacity);
   }
   currentSize = newSize;
+  return renderAttributeBuffer;
 }
 
 

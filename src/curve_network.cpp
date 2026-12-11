@@ -392,20 +392,12 @@ void CurveNetwork::fillEdgeGeometryBuffers(render::ShaderProgram& program) {
 }
 
 void CurveNetwork::computeEdgeCenters() {
-  nodePositions.ensureHostBufferPopulated();
-  edgeTailInds.ensureHostBufferPopulated();
-  edgeTipInds.ensureHostBufferPopulated();
-
-  edgeCenters.resize(nEdges());
-
-  for (size_t iE = 0; iE < nEdges(); iE++) {
-    size_t eTail = edgeTailInds.getHostValue(iE);
-    size_t eTip = edgeTipInds.getHostValue(iE);
-    glm::vec3 p = 0.5f * (nodePositions.getHostValue(eTail) + nodePositions.getHostValue(eTip));
-    edgeCenters.setHostValue(iE, p);
-  }
-
-  edgeCenters.markHostBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> posBuf = nodePositions.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> dstBuf = edgeCenters.prepareDeviceAttributeBuffer(nEdges());
+  render::engine->averageIndexedPairsVec3(posBuf, tailBuf, tipBuf, dstBuf, nEdges());
+  edgeCenters.markDeviceBufferUpdated();
 }
 
 void CurveNetwork::refresh() {

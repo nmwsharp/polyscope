@@ -419,6 +419,7 @@ enum class ShaderReplacementDefaults {
   SceneObjectNoSlice, // like SceneObject, but omits slice-related rules
   Pick,               // rendering to a pick buffer
   Process,            // postprocessing effects, etc
+  Compute,            // on-device compute / transform feedback shaders
   None                // no defaults applied
 };
 
@@ -794,6 +795,27 @@ public:
                                             std::shared_ptr<AttributeBuffer> indices,
                                             std::shared_ptr<AttributeBuffer> dst, size_t nIndices) = 0;
 
+  // Compute per-polygon unit normals for a CSR polygon list (vertex positions + starts/entries).
+  // Resizes `dstNormals` to hold at least `count` elements if needed.
+  virtual void computePolygonNormalsCSR(std::shared_ptr<AttributeBuffer> positions,
+                                        std::shared_ptr<AttributeBuffer> starts,
+                                        std::shared_ptr<AttributeBuffer> entries,
+                                        std::shared_ptr<AttributeBuffer> dstNormals, size_t count) = 0;
+
+  // Compute CSR-indexed vec3 mean reductions:
+  //   dst[i] = mean(src[entries[j]] for j in [starts[i], starts[i+1]))  for i in [0, count).
+  // Resizes `dst` to hold at least `count` elements if needed.
+  virtual void averageIndexedCSRVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> starts,
+                                     std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dst,
+                                     size_t count) = 0;
+
+  // Compute indexed pairwise vec3 averages:
+  //   dst[i] = 0.5 * (src[indsA[i]] + src[indsB[i]])  for i in [0, count).
+  // Resizes `dst` to hold at least `count` elements if needed.
+  virtual void averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
+                                       std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
+                                       size_t count) = 0;
+
 protected:
   // TODO Manage a cache of compiled shaders?
 
@@ -857,6 +879,7 @@ protected:
   std::vector<std::string> defaultRules_sceneObject{"GLSL_VERSION", "GLOBAL_FRAGMENT_FILTER"};
   std::vector<std::string> defaultRules_pick{"GLSL_VERSION", "GLOBAL_FRAGMENT_FILTER", "SHADE_COLOR", "LIGHT_PASSTHRU"};
   std::vector<std::string> defaultRules_process{"GLSL_VERSION"};
+  std::vector<std::string> defaultRules_compute{"GLSL_VERSION"};
 
   // Lists of points to support preserving resources until the end of an ImGUI frame (see note above)
   void clearResourcesPreservedForImguiFrame();

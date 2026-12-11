@@ -291,9 +291,14 @@ public:
   // (Note that if you write to this buffer externally, you MUST call markDeviceBufferUpdated() below.)
   std::shared_ptr<render::TextureBuffer> getRenderTextureBuffer();
 
+  // Resize to newSize (with amortized capacity doubling) and ensure renderAttributeBuffer is allocated
+  // at managedCapacity, without allocating or reading back host data. Useful before writing directly
+  // to the device buffer (e.g. from a GPU computeFunc); call markDeviceBufferUpdated() after writing.
+  std::shared_ptr<render::AttributeBuffer> prepareDeviceAttributeBuffer(size_t newSize);
+
   // Tell Polyscope that you wrote updated data directly into the device-side attribute or texture buffer.
   // This MUST be called after externally writing to the buffer from getRenderAttributeBuffer() /
-  // getRenderTextureBuffer() above.
+  // getRenderTextureBuffer() / prepareDeviceAttributeBuffer() above.
   void markDeviceBufferUpdated();
 
 
@@ -303,11 +308,6 @@ protected:
 
   // Execute computeFunc() and snapshot dependency versions.
   void runComputeFunc();
-
-  // Resize to newSize (with amortized capacity doubling) and ensure renderAttributeBuffer is allocated
-  // at managedCapacity, without allocating or reading back host data. Useful to call before directly writing data to
-  // device. Caller is expected to write to renderAttributeBuffer and call markDeviceBufferUpdated().
-  void prepareDeviceAttributeBuffer(size_t newSize);
 
   enum class CanonicalDataSource { HostData = 0, NeedsCompute, RenderBuffer };
   CanonicalDataSource currentCanonicalDataSource();

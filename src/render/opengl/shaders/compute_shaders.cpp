@@ -49,6 +49,169 @@ const ShaderStageSpecification GATHER_INDEXED_BUFFER_VERT_SHADER = {
       }
 )"};
 
+// Compute per-polygon unit normals for a CSR polygon list (handles triangles and arbitrary polygons).
+const ShaderStageSpecification COMPUTE_POLYGON_NORMALS_CSR_VERT_SHADER = {
+
+    // stage
+    ShaderStageType::Vertex,
+
+    // uniforms
+    {},
+
+    // attributes
+    {},
+
+    // textures
+    {
+        {"t_positions", ShaderTextureType::TextureBuffer},
+        {"t_starts", ShaderTextureType::TextureBuffer},
+        {"t_entries", ShaderTextureType::TextureBuffer},
+    },
+
+    // transform feedback outputs
+    {
+        {"outNormal", RenderDataType::Vector3Float},
+    },
+
+    // source
+    R"(
+      ${ GLSL_VERSION }$
+
+      uniform samplerBuffer t_positions;
+      uniform usamplerBuffer t_starts;
+      uniform usamplerBuffer t_entries;
+      out vec3 outNormal;
+
+      vec3 fetchPos(uint idx) {
+        int base = int(idx) * 3;
+        return vec3(texelFetch(t_positions, base).r,
+                    texelFetch(t_positions, base + 1).r,
+                    texelFetch(t_positions, base + 2).r);
+      }
+
+      void main() {
+        uint iStart = texelFetch(t_starts, gl_VertexID).r;
+        uint iEnd = texelFetch(t_starts, gl_VertexID + 1).r;
+        uint D = iEnd - iStart;
+
+        vec3 fN = vec3(0.0);
+        if (D == 3u) {
+          vec3 pA = fetchPos(texelFetch(t_entries, int(iStart)).r);
+          vec3 pB = fetchPos(texelFetch(t_entries, int(iStart + 1u)).r);
+          vec3 pC = fetchPos(texelFetch(t_entries, int(iStart + 2u)).r);
+          fN = cross(pB - pA, pC - pA);
+        } else {
+          for (uint j = 0u; j < D; j++) {
+            vec3 pA = fetchPos(texelFetch(t_entries, int(iStart + j)).r);
+            vec3 pB = fetchPos(texelFetch(t_entries, int(iStart + ((j + 1u) % D))).r);
+            vec3 pC = fetchPos(texelFetch(t_entries, int(iStart + ((j + 2u) % D))).r);
+            fN += cross(pC - pB, pA - pB);
+          }
+        }
+        outNormal = normalize(fN);
+      }
+)"};
+
+// Compute CSR-indexed vec3 mean reductions: out[i] = mean(src[entries[j]] for j in [starts[i], starts[i+1])).
+const ShaderStageSpecification AVERAGE_INDEXED_CSR_VEC3_VERT_SHADER = {
+
+    // stage
+    ShaderStageType::Vertex,
+
+    // uniforms
+    {},
+
+    // attributes
+    {},
+
+    // textures
+    {
+        {"t_source", ShaderTextureType::TextureBuffer},
+        {"t_starts", ShaderTextureType::TextureBuffer},
+        {"t_entries", ShaderTextureType::TextureBuffer},
+    },
+
+    // transform feedback outputs
+    {
+        {"outAvg", RenderDataType::Vector3Float},
+    },
+
+    // source
+    R"(
+      ${ GLSL_VERSION }$
+
+      uniform samplerBuffer t_source;
+      uniform usamplerBuffer t_starts;
+      uniform usamplerBuffer t_entries;
+      out vec3 outAvg;
+
+      vec3 fetchVec3(uint idx) {
+        int base = int(idx) * 3;
+        return vec3(texelFetch(t_source, base).r,
+                    texelFetch(t_source, base + 1).r,
+                    texelFetch(t_source, base + 2).r);
+      }
+
+      void main() {
+        uint iStart = texelFetch(t_starts, gl_VertexID).r;
+        uint iEnd = texelFetch(t_starts, gl_VertexID + 1).r;
+        uint D = iEnd - iStart;
+
+        vec3 sum = vec3(0.0);
+        for (uint j = 0u; j < D; j++) {
+          sum += fetchVec3(texelFetch(t_entries, int(iStart + j)).r);
+        }
+        outAvg = (D > 0u) ? (sum / float(D)) : vec3(0.0);
+      }
+)"};
+
+// Compute indexed pairwise vec3 averages: out[i] = 0.5 * (src[indsA[i]] + src[indsB[i]]).
+const ShaderStageSpecification AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER = {
+
+    // stage
+    ShaderStageType::Vertex,
+
+    // uniforms
+    {},
+
+    // attributes
+    {},
+
+    // textures
+    {
+        {"t_source", ShaderTextureType::TextureBuffer},
+        {"t_indsA", ShaderTextureType::TextureBuffer},
+        {"t_indsB", ShaderTextureType::TextureBuffer},
+    },
+
+    // transform feedback outputs
+    {
+        {"outAvg", RenderDataType::Vector3Float},
+    },
+
+    // source
+    R"(
+      ${ GLSL_VERSION }$
+
+      uniform samplerBuffer t_source;
+      uniform usamplerBuffer t_indsA;
+      uniform usamplerBuffer t_indsB;
+      out vec3 outAvg;
+
+      vec3 fetchVec3(uint idx) {
+        int base = int(idx) * 3;
+        return vec3(texelFetch(t_source, base).r,
+                    texelFetch(t_source, base + 1).r,
+                    texelFetch(t_source, base + 2).r);
+      }
+
+      void main() {
+        uint iA = texelFetch(t_indsA, gl_VertexID).r;
+        uint iB = texelFetch(t_indsB, gl_VertexID).r;
+        outAvg = 0.5 * (fetchVec3(iA) + fetchVec3(iB));
+      }
+)"};
+
 } // namespace backend_openGL3
 } // namespace render
 } // namespace polyscope

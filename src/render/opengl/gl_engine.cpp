@@ -2968,6 +2968,10 @@ std::string GLEngine::programKeyFromRules(const std::string& programName, const 
     for (const std::string& s : defaultRules_process) builder << s << "# ";
     break;
   }
+  case ShaderReplacementDefaults::Compute: {
+    for (const std::string& s : defaultRules_compute) builder << s << "# ";
+    break;
+  }
   case ShaderReplacementDefaults::None: {
     break;
   }
@@ -3019,6 +3023,10 @@ std::shared_ptr<GLCompiledProgram> GLEngine::getCompiledProgram(const std::strin
     }
     case ShaderReplacementDefaults::Process: {
       fullCustomRules.insert(fullCustomRules.end(), defaultRules_process.begin(), defaultRules_process.end());
+      break;
+    }
+    case ShaderReplacementDefaults::Compute: {
+      fullCustomRules.insert(fullCustomRules.end(), defaultRules_compute.begin(), defaultRules_compute.end());
       break;
     }
     case ShaderReplacementDefaults::None: {
@@ -3113,6 +3121,9 @@ void GLEngine::populateDefaultShadersAndRules() {
   registerShaderProgram("SCALAR_TEXTURE_COLORMAP", {TEXTURE_DRAW_VERT_SHADER, SCALAR_TEXTURE_COLORMAP}, DrawMode::Triangles);
   registerShaderProgram("BLUR_RGB", {TEXTURE_DRAW_VERT_SHADER, BLUR_RGB}, DrawMode::Triangles);
   registerShaderProgram("GATHER_INDEXED_BUFFER", {GATHER_INDEXED_BUFFER_VERT_SHADER}, DrawMode::Points);
+  registerShaderProgram("COMPUTE_POLYGON_NORMALS_CSR", {COMPUTE_POLYGON_NORMALS_CSR_VERT_SHADER}, DrawMode::Points);
+  registerShaderProgram("AVERAGE_INDEXED_CSR_VEC3", {AVERAGE_INDEXED_CSR_VEC3_VERT_SHADER}, DrawMode::Points);
+  registerShaderProgram("AVERAGE_INDEXED_PAIRS_VEC3", {AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("TRANSFORMATION_GIZMO_ROT", {TRANSFORMATION_GIZMO_ROT_VERT, TRANSFORMATION_GIZMO_ROT_FRAG}, DrawMode::Triangles);
 
   // === Load rules
@@ -3247,6 +3258,46 @@ void GLEngine::populateDefaultShadersAndRules() {
 
 // === On-device compute helpers
 
+void GLEngine::runTransformFeedbackCompute(
+    const std::string& shaderName, const std::vector<std::pair<std::string, std::shared_ptr<AttributeBuffer>>>& inputs,
+    const std::string& outputName, std::shared_ptr<AttributeBuffer> dst, size_t dstMinElems, size_t drawCount,
+    const std::function<void(GLShaderProgram&)>& setUniforms) {
+  if (!dst) {
+    exception(shaderName + ": null output buffer");
+  }
+  for (const auto& inp : inputs) {
+    if (!inp.second) {
+      exception(shaderName + ": null input buffer " + inp.first);
+    }
+  }
+  if (!dst->isSet() || dst->getBufferSize() < dstMinElems) {
+    dst->setBufferSize(dstMinElems);
+  }
+  if (dstMinElems == 0 || drawCount == 0) {
+    return;
+  }
+  for (const auto& inp : inputs) {
+    if (!inp.second->isSet()) {
+      exception(shaderName + ": input buffer " + inp.first + " must be populated");
+    }
+  }
+
+  std::shared_ptr<GLShaderProgram>& prog = computePrograms[shaderName];
+  if (!prog) {
+    prog =
+        std::dynamic_pointer_cast<GLShaderProgram>(requestShader(shaderName, {}, ShaderReplacementDefaults::Compute));
+  }
+
+  if (setUniforms) setUniforms(*prog);
+  for (const auto& inp : inputs) {
+    prog->setTextureFromAttributeBuffer(inp.first, inp.second);
+  }
+  prog->setTransformFeedbackBuffer(outputName, dst);
+  prog->setDrawCount(static_cast<uint32_t>(drawCount));
+  prog->draw();
+  prog->clearBindings();
+}
+
 void GLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src,
                                             std::shared_ptr<AttributeBuffer> indices,
                                             std::shared_ptr<AttributeBuffer> dst, size_t nIndices) {
@@ -3259,18 +3310,7 @@ void GLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src
   if (indices->getType() != RenderDataType::UInt || indices->getArrayCount() != 1) {
     exception("gatherIndexedAttributeBuffer(): index buffer must have type UInt and arrayCount 1");
   }
-
-  if (!dst->isSet() || dst->getBufferSize() < nIndices) {
-    dst->setBufferSize(nIndices);
-  }
-  if (nIndices == 0) {
-    return;
-  }
-
-  if (!src->isSet() || !indices->isSet()) {
-    exception("gatherIndexedAttributeBuffer(): src and indices buffers must be populated");
-  }
-  if (indices->getBufferSize() < nIndices) {
+  if (nIndices > 0 && indices->isSet() && indices->getBufferSize() < nIndices) {
     exception("gatherIndexedAttributeBuffer(): index buffer is smaller than nIndices");
   }
 
@@ -3278,23 +3318,38 @@ void GLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src
   int wordsPerElem = static_cast<int>(elemBytes / 4);
   size_t totalWords = nIndices * static_cast<size_t>(wordsPerElem);
 
-  if (!gatherIndexedBufferProgram) {
-    gatherIndexedBufferProgram = std::dynamic_pointer_cast<GLShaderProgram>(
-        requestShader("GATHER_INDEXED_BUFFER", {"GLSL_VERSION"}, ShaderReplacementDefaults::None));
-  }
+  runTransformFeedbackCompute("GATHER_INDEXED_BUFFER", {{"t_source", src}, {"t_indices", indices}}, "outWord", dst,
+                              nIndices, totalWords,
+                              [wordsPerElem](GLShaderProgram& p) { p.setUniform("u_wordsPerElem", wordsPerElem); });
+}
 
-  gatherIndexedBufferProgram->setUniform("u_wordsPerElem", wordsPerElem);
-  gatherIndexedBufferProgram->setTextureFromAttributeBuffer("t_source", src);
-  gatherIndexedBufferProgram->setTextureFromAttributeBuffer("t_indices", indices);
-  gatherIndexedBufferProgram->setTransformFeedbackBuffer("outWord", dst);
-  gatherIndexedBufferProgram->setDrawCount(static_cast<uint32_t>(totalWords));
-  gatherIndexedBufferProgram->draw();
-  gatherIndexedBufferProgram->clearBindings();
+void GLEngine::computePolygonNormalsCSR(std::shared_ptr<AttributeBuffer> positions,
+                                        std::shared_ptr<AttributeBuffer> starts,
+                                        std::shared_ptr<AttributeBuffer> entries,
+                                        std::shared_ptr<AttributeBuffer> dstNormals, size_t count) {
+  runTransformFeedbackCompute("COMPUTE_POLYGON_NORMALS_CSR",
+                              {{"t_positions", positions}, {"t_starts", starts}, {"t_entries", entries}}, "outNormal",
+                              dstNormals, count, count);
+}
+
+void GLEngine::averageIndexedCSRVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> starts,
+                                     std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dst,
+                                     size_t count) {
+  runTransformFeedbackCompute("AVERAGE_INDEXED_CSR_VEC3",
+                              {{"t_source", src}, {"t_starts", starts}, {"t_entries", entries}}, "outAvg", dst, count,
+                              count);
+}
+
+void GLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
+                                       std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
+                                       size_t count) {
+  runTransformFeedbackCompute("AVERAGE_INDEXED_PAIRS_VEC3", {{"t_source", src}, {"t_indsA", indsA}, {"t_indsB", indsB}},
+                              "outAvg", dst, count, count);
 }
 
 void GLEngine::freeAllOwnedResources() {
 
-  gatherIndexedBufferProgram.reset();
+  computePrograms.clear();
 
   registeredShaderPrograms.clear();
   registeredShaderRules.clear();
