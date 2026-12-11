@@ -136,15 +136,23 @@ void SimpleTriangleMesh::buildCustomOptionsUI() {
 }
 
 
+void SimpleTriangleMesh::checkAllQuantitySizesMatch() {
+  for (auto& x : quantities) {
+    static_cast<SimpleTriangleMeshQuantity*>(x.second.get())->checkQuantitySizeMatchesParentStructure();
+  }
+}
+
 void SimpleTriangleMesh::draw() {
   if (!isEnabled()) {
     return;
   }
 
+  checkAllQuantitySizesMatch();
+
   if (getCullWholeElements()) setCullWholeElements(false); // whole elements not supported
   render::engine->setBackfaceCull(backFacePolicy.get() == BackFacePolicy::Cull);
 
-  // If there is no dominant quantity, then this class is responsible for drawing points
+  // If there is no dominant quantity, then this class is responsible for drawing the surface
   if (dominantQuantity == nullptr) {
 
     // Ensure we have prepared buffers
@@ -185,6 +193,8 @@ void SimpleTriangleMesh::drawPick() {
   if (!isEnabled()) {
     return;
   }
+
+  checkAllQuantitySizesMatch();
 
   // Ensure we have prepared buffers
   ensurePickProgramPrepared();
@@ -456,6 +466,8 @@ SimpleTriangleMeshPickResult SimpleTriangleMesh::interpretPickResult(const PickR
 }
 
 void SimpleTriangleMesh::buildPickUI(const PickResult& rawResult) {
+  checkAllQuantitySizesMatch();
+
   SimpleTriangleMeshPickResult result = interpretPickResult(rawResult);
 
   if (result.index < 0) return;

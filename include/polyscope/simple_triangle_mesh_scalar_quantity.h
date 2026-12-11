@@ -24,7 +24,7 @@ public:
   virtual std::string niceName() override;
 
   // Throws if the quantity buffer size doesn't match the parent mesh's vertex/face count.
-  void checkQuantitySizeMatchesParentStructure();
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 
   // Update the scalar values, allowing the count to change (e.g. after updateMesh()).
   // For same-size updates, prefer ScalarQuantity::updateData() which validates the size.
@@ -34,6 +34,8 @@ public:
     values.resize(newData.size()); // amortized doubling handled by ManagedBuffer
     values.setDataHost(newData);
   }
+
+  void reserveCapacity(size_t newCapacity);
 
   const std::string definedOn;
 

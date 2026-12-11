@@ -29,8 +29,6 @@ void SimpleTriangleMeshScalarQuantity::checkQuantitySizeMatchesParentStructure()
 void SimpleTriangleMeshScalarQuantity::draw() {
   if (!isEnabled()) return;
 
-  checkQuantitySizeMatchesParentStructure();
-
   if (program == nullptr) createProgram();
 
   parent.setStructureUniforms(*program);
@@ -57,6 +55,8 @@ void SimpleTriangleMeshScalarQuantity::refresh() {
   program.reset();
   Quantity::refresh();
 }
+
+void SimpleTriangleMeshScalarQuantity::reserveCapacity(size_t newCapacity) { values.setCapacity(newCapacity); }
 
 std::string SimpleTriangleMeshScalarQuantity::niceName() { return name + " (" + definedOn + " scalar)"; }
 
