@@ -44,8 +44,7 @@ triangleAllHalfedgeInds(   this, uniquePrefix() + "triangleHalfedgeInds",       
 triangleAllCornerInds(     this, uniquePrefix() + "triangleAllCornerInds",       std::bind(&SurfaceMesh::computeTriangleAllCornerInds, this)),
 
 // internal triangle data for rendering
-baryCoord(              this, uniquePrefix() + "baryCoord"),
-edgeIsReal(             this, uniquePrefix() + "edgeIsReal"),
+edgeIsReal(             this, uniquePrefix() + "edgeIsReal",          std::bind(&SurfaceMesh::computeEdgeIsReal, this), {&faceIndsStart}),
 
 // other internally-computed geometry
 faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&SurfaceMesh::computeFaceNormals, this), {&vertexPositions, &faceIndsStart, &faceIndsEntries}),
@@ -138,8 +137,6 @@ void SurfaceMesh::computeConnectivityData() {
   // fill out these buffers as we construct the triangulation
   triangleVertexInds.resize(3 * nFacesTriangulationCount);
   triangleFaceInds.resize(3 * nFacesTriangulationCount);
-  baryCoord.resize(3 * nFacesTriangulationCount);
-  edgeIsReal.resize(3 * nFacesTriangulationCount);
 
   // validate the face-vertex indices
   for (uint32_t iV : faceIndsEntries) {
@@ -169,21 +166,6 @@ void SurfaceMesh::computeConnectivityData() {
       // triangle face indices
       for (size_t k = 0; k < 3; k++) triangleFaceInds.setHostValue(3 * iTriFace + k, static_cast<uint32_t>(iF));
 
-      // barycentric coordinates
-      baryCoord.setHostValue(3 * iTriFace + 0, glm::vec3{1., 0., 0.});
-      baryCoord.setHostValue(3 * iTriFace + 1, glm::vec3{0., 1., 0.});
-      baryCoord.setHostValue(3 * iTriFace + 2, glm::vec3{0., 0., 1.});
-
-      // internal edges for triangulated polygons
-      glm::vec3 edgeRealV{0., 1., 0.};
-      if (j == 1) {
-        edgeRealV.x = 1.;
-      }
-      if (j + 2 == D) {
-        edgeRealV.z = 1.;
-      }
-      for (size_t k = 0; k < 3; k++) edgeIsReal.setHostValue(3 * iTriFace + k, edgeRealV);
-
       iTriFace++;
     }
   }
@@ -196,7 +178,27 @@ void SurfaceMesh::computeConnectivityData() {
 
   triangleVertexInds.markHostBufferUpdated();
   triangleFaceInds.markHostBufferUpdated();
-  baryCoord.markHostBufferUpdated();
+}
+
+void SurfaceMesh::computeEdgeIsReal() {
+  faceIndsStart.ensureHostBufferPopulated();
+
+  edgeIsReal.resize(nFacesTriangulation());
+
+  size_t iTriFace = 0;
+  for (size_t iF = 0; iF < nFaces(); iF++) {
+    size_t D = faceIndsStart.getHostValue(iF + 1) - faceIndsStart.getHostValue(iF);
+
+    for (size_t j = 1; (j + 1) < D; j++) {
+      // internal edges for triangulated polygons (bits 0..2 correspond to edges 0..2)
+      uint32_t edgeMask = (1u << 1);
+      if (j == 1) edgeMask |= (1u << 0);
+      if (j + 2 == D) edgeMask |= (1u << 2);
+      edgeIsReal.setHostValue(iTriFace, edgeMask);
+      iTriFace++;
+    }
+  }
+
   edgeIsReal.markHostBufferUpdated();
 }
 
@@ -940,11 +942,8 @@ void SurfaceMesh::setMeshGeometryAttributes(render::ShaderProgram& p) {
   if (p.hasAttribute("a_normal")) {
     p.setAttribute("a_normal", triangleFaceNormals);
   }
-  if (p.hasAttribute("a_barycoord")) {
-    p.setAttribute("a_barycoord", baryCoord);
-  }
-  if (p.hasAttribute("a_edgeIsReal")) {
-    p.setAttribute("a_edgeIsReal", edgeIsReal);
+  if (p.hasTexture("t_edgeIsReal")) {
+    p.setTextureFromAttributeBuffer("t_edgeIsReal", edgeIsReal);
   }
   if (wantsCullPosition()) {
     p.setAttribute("a_cullPos", triangleFaceCenters);

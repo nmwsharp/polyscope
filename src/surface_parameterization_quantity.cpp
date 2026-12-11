@@ -139,7 +139,7 @@ CurveNetwork* SurfaceParameterizationQuantity::createCurveNetworkFromSeams(std::
   // loop over all edges
   for(size_t iT = 0; iT <  parent.nFacesTriangulation(); iT++) {
     for(size_t k = 0; k < 3; k++) {
-      if(parent.edgeIsReal.getHostValue(3*iT)[k] == 0.) continue; // skip internal tesselation edges
+      if((parent.edgeIsReal.getHostValue(iT) & (1u << k)) == 0u) continue; // skip internal tesselation edges
 
       // gather data for the edge
       int32_t iV_tail = parent.triangleVertexInds.getHostValue(3*iT + (k+0)%3);

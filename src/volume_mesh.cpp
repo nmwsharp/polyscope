@@ -356,7 +356,6 @@ triangleFaceInds(       this, uniquePrefix() + "triangleFaceInds"),
 triangleCellInds(       this, uniquePrefix() + "triangleCellInds"),
 
 // internal triangle data for rendering
-baryCoord(              this, uniquePrefix() + "baryCoord"),
 edgeIsReal(             this, uniquePrefix() + "edgeIsReal"),
 faceType(               this, uniquePrefix() + "faceType"),
 
@@ -803,16 +802,11 @@ void VolumeMesh::fillGeometryBuffers(render::ShaderProgram& p) {
 
   p.setAttribute("a_vertexNormals", triangleFaceNormals);
 
-  bool wantsBary = p.hasAttribute("a_barycoord");
-  bool wantsEdge = (getEdgeWidth() > 0);
   bool wantsAttrCullPosition = wantsCullPosition();
   bool wantsFaceType = p.hasAttribute("a_faceColorType");
 
-  if (wantsBary) {
-    p.setAttribute("a_barycoord", baryCoord);
-  }
-  if (wantsEdge) {
-    p.setAttribute("a_edgeIsReal", edgeIsReal);
+  if (p.hasTexture("t_edgeIsReal")) {
+    p.setTextureFromAttributeBuffer("t_edgeIsReal", edgeIsReal);
   }
   if (wantsAttrCullPosition) {
     p.setAttribute("a_cullPos", triangleCellCenters);
@@ -836,8 +830,7 @@ void VolumeMesh::computeConnectivityData() {
   triangleVertexInds.resize(3 * nFacesTriangulation());
   triangleFaceInds.resize(3 * nFacesTriangulation());
   triangleCellInds.resize(3 * nFacesTriangulation());
-  baryCoord.resize(3 * nFacesTriangulation());
-  edgeIsReal.resize(3 * nFacesTriangulation());
+  edgeIsReal.resize(nFacesTriangulation());
   faceType.resize(nFaces());
 
   size_t iF = 0; // face counter
@@ -877,17 +870,10 @@ void VolumeMesh::computeConnectivityData() {
         for (size_t k = 0; k < 3; k++) triangleFaceInds.setHostValue(3 * iData + k, (uint32_t)iF);
         for (size_t k = 0; k < 3; k++) triangleCellInds.setHostValue(3 * iData + k, (uint32_t)iC);
 
-        // Barycentric coords
-        baryCoord.setHostValue(3 * iData + 0, glm::vec3{1., 0., 0.});
-        baryCoord.setHostValue(3 * iData + 1, glm::vec3{0., 1., 0.});
-        baryCoord.setHostValue(3 * iData + 2, glm::vec3{0., 0., 1.});
-
-        // Mark edges as real or not
-        glm::vec3 eReal{faceRealEdges[f][j][0] ? 1.0f : 0.0f, faceRealEdges[f][j][1] ? 1.0f : 0.0f,
-                        faceRealEdges[f][j][2] ? 1.0f : 0.0f};
-        for (int k = 0; k < 3; k++) {
-          edgeIsReal.setHostValue(3 * iData + k, eReal);
-        }
+        // Mark edges as real or not (3-bit mask per triangle)
+        uint32_t edgeMask = (faceRealEdges[f][j][0] ? 1u : 0u) | (faceRealEdges[f][j][1] ? 2u : 0u) |
+                            (faceRealEdges[f][j][2] ? 4u : 0u);
+        edgeIsReal.setHostValue(iData, edgeMask);
       }
 
       // Face type: 1 for interior, 0 for exterior
@@ -901,7 +887,6 @@ void VolumeMesh::computeConnectivityData() {
   triangleVertexInds.markHostBufferUpdated();
   triangleFaceInds.markHostBufferUpdated();
   triangleCellInds.markHostBufferUpdated();
-  baryCoord.markHostBufferUpdated();
   edgeIsReal.markHostBufferUpdated();
   faceType.markHostBufferUpdated();
 }
