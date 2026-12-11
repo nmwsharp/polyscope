@@ -20,6 +20,9 @@ public:
   // Override in vertex quantities (for vertex picks) and face quantities (for face picks).
   virtual void buildVertexInfoGUI(size_t vInd) {}
   virtual void buildFaceInfoGUI(size_t fInd) {}
+
+  // Throws if this quantity's data size doesn't match the parent mesh's current vertex/face count.
+  virtual void checkQuantitySizeMatchesParentStructure() {}
 };
 
 } // namespace polyscope

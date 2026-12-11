@@ -170,6 +170,7 @@ private:
   void ensureRenderProgramPrepared();
   void ensurePickProgramPrepared();
   void setPickUniforms(render::ShaderProgram& p); // sets u_pickStartLow/High for SIMPLE_MESH_PROPAGATE_FACE_PICK
+  void checkAllQuantitySizesMatch();
 
   // === Quantity adder implementations
   SimpleTriangleMeshVertexScalarQuantity* addVertexScalarQuantityImpl(std::string name, const std::vector<float>& data,

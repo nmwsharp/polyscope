@@ -21,8 +21,6 @@ SimpleTriangleMeshColorQuantity::SimpleTriangleMeshColorQuantity(std::string nam
 void SimpleTriangleMeshColorQuantity::draw() {
   if (!isEnabled()) return;
 
-  checkQuantitySizeMatchesParentStructure();
-
   if (program == nullptr) createProgram();
 
   parent.setStructureUniforms(*program);
@@ -62,6 +60,8 @@ void SimpleTriangleMeshColorQuantity::refresh() {
   program.reset();
   Quantity::refresh();
 }
+
+void SimpleTriangleMeshColorQuantity::reserveCapacity(size_t newCapacity) { colors.setCapacity(newCapacity); }
 
 std::string SimpleTriangleMeshColorQuantity::niceName() { return name + " (" + definedOn + " color)"; }
 

@@ -23,7 +23,7 @@ public:
   virtual std::string niceName() override;
 
   // Throws if the quantity buffer size doesn't match the parent mesh's vertex/face count.
-  void checkQuantitySizeMatchesParentStructure();
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 
   // Update the color values, allowing the count to change (e.g. after updateMesh()).
   // For same-size updates, prefer ColorQuantity::updateData() which validates the size.
@@ -33,6 +33,8 @@ public:
     colors.resize(newData.size()); // amortized doubling handled by ManagedBuffer
     colors.setDataHost(newData);
   }
+
+  void reserveCapacity(size_t newCapacity);
 
   const std::string definedOn;
 
