@@ -98,7 +98,7 @@ TEST_F(PolyscopeTest, SurfaceMeshAppearance) {
   EXPECT_FALSE(psMesh->isSmoothShade());
   polyscope::show(3);
 
-  psMesh->setShadeStyle(polyscope::MeshShadeStyle::TriFlat);
+  psMesh->setShadeStyle(polyscope::MeshShadeStyle::Flat);
   polyscope::show(3);
 
   // Wireframe

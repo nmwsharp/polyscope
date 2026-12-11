@@ -118,7 +118,7 @@ POLYSCOPE_DEFINE_ENUM_NAMES(MeshElement,
     {MeshElement::CORNER, "Corner"}
 );
 
-enum class MeshShadeStyle { Smooth = 0, Flat, TriFlat };
+enum class MeshShadeStyle { Smooth = 0, Flat, TriFlat /* deprecated, mapped to Flat on SurfaceMesh */ };
 POLYSCOPE_DEFINE_ENUM_NAMES(MeshShadeStyle,
     {MeshShadeStyle::Smooth, "Smooth"},
     {MeshShadeStyle::Flat, "Flat"},
