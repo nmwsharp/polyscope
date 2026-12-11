@@ -5,6 +5,101 @@
 namespace polyscope {
 namespace render {
 
+// === Inlined ManagedBuffer<T> accessors ===
+
+template <typename T>
+inline size_t ManagedBuffer<T>::size() const {
+  return currentSize;
+}
+
+template <typename T>
+inline size_t ManagedBuffer<T>::capacity() const {
+  return managedCapacity;
+}
+
+template <typename T>
+inline DeviceBufferType ManagedBuffer<T>::getDeviceBufferType() const {
+  return deviceBufferType;
+}
+
+template <typename T>
+inline const T* ManagedBuffer<T>::begin() const {
+#ifndef NDEBUG
+  if (!hostBufferValid) exception("ManagedBuffer " + name + " begin() called without ensureHostBufferPopulated()");
+#endif
+  return data.data();
+}
+
+template <typename T>
+inline const T* ManagedBuffer<T>::end() const {
+#ifndef NDEBUG
+  if (!hostBufferValid) exception("ManagedBuffer " + name + " end() called without ensureHostBufferPopulated()");
+#endif
+  return data.data() + currentSize;
+}
+
+template <typename T>
+inline T ManagedBuffer<T>::getHostValue(size_t ind) const {
+#ifndef NDEBUG
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
+#endif
+  return data[ind];
+}
+
+template <typename T>
+inline T ManagedBuffer<T>::getHostValue(size_t indX, size_t indY) const {
+#ifndef NDEBUG
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
+  checkDeviceBufferTypeIs(DeviceBufferType::Texture2d);
+#endif
+  return getHostValue(sizeY * indX + indY);
+}
+
+template <typename T>
+inline T ManagedBuffer<T>::getHostValue(size_t indX, size_t indY, size_t indZ) const {
+#ifndef NDEBUG
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " getHostValue() called without ensureHostBufferPopulated()");
+  checkDeviceBufferTypeIs(DeviceBufferType::Texture3d);
+#endif
+  return getHostValue(sizeZ * sizeY * indX + sizeZ * indY + indZ);
+}
+
+template <typename T>
+inline void ManagedBuffer<T>::setHostValue(size_t ind, T val) {
+#ifndef NDEBUG
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
+#endif
+  data[ind] = val;
+  // NOTE: intentionally no side-effects here. Caller must call markHostBufferUpdated() after all writes are done.
+}
+
+template <typename T>
+inline void ManagedBuffer<T>::setHostValue(size_t indX, size_t indY, T val) {
+#ifndef NDEBUG
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
+  checkDeviceBufferTypeIs(DeviceBufferType::Texture2d);
+#endif
+  setHostValue(sizeY * indX + indY, val);
+}
+
+template <typename T>
+inline void ManagedBuffer<T>::setHostValue(size_t indX, size_t indY, size_t indZ, T val) {
+#ifndef NDEBUG
+  if (!hostBufferValid)
+    exception("ManagedBuffer " + name + " setHostValue() called without ensureHostBufferPopulated()");
+  checkDeviceBufferTypeIs(DeviceBufferType::Texture3d);
+#endif
+  setHostValue(sizeZ * sizeY * indX + sizeZ * indY + indZ, val);
+}
+
+
+// === ManagedBufferRegistry / ManagedBufferMap templates ===
+
 template <typename T>
 ManagedBuffer<T>& ManagedBufferRegistry::getManagedBuffer(std::string name) {
   return ManagedBufferMap<T>::getManagedBufferMapRef(this).getManagedBuffer(name);
