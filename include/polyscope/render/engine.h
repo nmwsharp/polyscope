@@ -176,8 +176,9 @@ protected:
 class TextureBuffer {
 public:
   // abstract class: use the factory methods from the Engine class
-  TextureBuffer(int dim_, TextureFormat format_, unsigned int sizeX_, unsigned int sizeY_ = -1,
-                unsigned int sizeZ_ = -1);
+  TextureBuffer(int dim_, TextureFormat format_, unsigned int sizeX_,
+                unsigned int sizeY_ = std::numeric_limits<unsigned int>::max(),
+                unsigned int sizeZ_ = std::numeric_limits<unsigned int>::max());
 
   virtual ~TextureBuffer();
 
@@ -541,10 +542,10 @@ protected:
 
   // Indexed drawing
   bool useIndex = false;
-  uint32_t indexSizeMult = -1;
+  uint32_t indexSizeMult = INVALID_IND_32;
   bool usePrimitiveRestart = false;
   bool primitiveRestartIndexSet = false;
-  unsigned int restartIndex = -1;
+  unsigned int restartIndex = std::numeric_limits<unsigned int>::max();
 
   uint64_t uniqueID;
 
