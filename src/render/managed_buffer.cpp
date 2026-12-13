@@ -15,12 +15,57 @@
 namespace polyscope {
 namespace render {
 
+namespace {
+
+struct DeviceBufferInvalidationCallbackEntry {
+  uint64_t id;
+  std::function<void(uint64_t)> fn;
+};
+
+// Intentionally heap-allocated so static destructors at process exit never touch a destroyed vector.
+std::vector<DeviceBufferInvalidationCallbackEntry>& getDeviceBufferInvalidationCallbacks() {
+  static auto* callbacks = new std::vector<DeviceBufferInvalidationCallbackEntry>();
+  return *callbacks;
+}
+
+} // namespace
+
 // === ManagedBufferBase implementations ===
 
 ManagedBufferBase::ManagedBufferBase(ManagedBufferRegistry* registry_, const std::string& name_, bool dataGetsComputed_,
                                      bool hostBufferValid_)
     : name(name_), uniqueID(internal::getNextUniqueID()), registry(registry_), dataGetsComputed(dataGetsComputed_),
       hostBufferValid(hostBufferValid_), deviceBufferValid(false) {}
+
+ManagedBufferBase::~ManagedBufferBase() {
+  if (hasDeviceBuffer()) {
+    notifyDeviceBufferWillInvalidate();
+  }
+}
+
+uint64_t ManagedBufferBase::addDeviceBufferInvalidationCallback(std::function<void(uint64_t)> cb) {
+  uint64_t id = internal::getNextUniqueID();
+  getDeviceBufferInvalidationCallbacks().push_back({id, std::move(cb)});
+  return id;
+}
+
+void ManagedBufferBase::removeDeviceBufferInvalidationCallback(uint64_t callbackID) {
+  auto& callbacks = getDeviceBufferInvalidationCallbacks();
+  for (auto it = callbacks.begin(); it != callbacks.end(); ++it) {
+    if (it->id == callbackID) {
+      callbacks.erase(it);
+      return;
+    }
+  }
+}
+
+void ManagedBufferBase::notifyDeviceBufferWillInvalidate() {
+  auto& callbacks = getDeviceBufferInvalidationCallbacks();
+  if (callbacks.empty()) return;
+  for (size_t i = 0; i < callbacks.size(); i++) {
+    callbacks[i].fn(uniqueID);
+  }
+}
 
 void ManagedBufferBase::invalidateHostBuffer() {
   hostBufferValid = false;
@@ -72,10 +117,12 @@ void ManagedBufferBase::releaseDeviceBufferIfUnused() {
   if (!hostBufferValid && !dataGetsComputed) return;
 
   if (renderAttributeBuffer && renderAttributeBuffer.use_count() == 1) {
+    notifyDeviceBufferWillInvalidate();
     renderAttributeBuffer.reset();
     deviceBufferValid = false;
   }
   if (renderTextureBuffer && renderTextureBuffer.use_count() == 1) {
+    notifyDeviceBufferWillInvalidate();
     renderTextureBuffer.reset();
     deviceBufferValid = false;
   }
@@ -233,7 +280,10 @@ void ManagedBuffer<T>::setTextureSize(uint32_t sizeX_, uint32_t sizeY_) {
   managedCapacity = static_cast<size_t>(sizeX_) * sizeY_;
   currentSize = managedCapacity;
   if (data.size() != managedCapacity) data.resize(managedCapacity);
-  if (dimsChanged && renderTextureBuffer) renderTextureBuffer->resize(sizeX_, sizeY_);
+  if (dimsChanged && renderTextureBuffer) {
+    notifyDeviceBufferWillInvalidate();
+    renderTextureBuffer->resize(sizeX_, sizeY_);
+  }
   hostBufferValid = true;
   deviceBufferValid = false;
   if (dimsChanged) dataVersion++;
@@ -250,7 +300,10 @@ void ManagedBuffer<T>::setTextureSize(uint32_t sizeX_, uint32_t sizeY_, uint32_t
   managedCapacity = static_cast<size_t>(sizeX_) * sizeY_ * sizeZ_;
   currentSize = managedCapacity;
   if (data.size() != managedCapacity) data.resize(managedCapacity);
-  if (dimsChanged && renderTextureBuffer) renderTextureBuffer->resize(sizeX_, sizeY_, sizeZ_);
+  if (dimsChanged && renderTextureBuffer) {
+    notifyDeviceBufferWillInvalidate();
+    renderTextureBuffer->resize(sizeX_, sizeY_, sizeZ_);
+  }
   hostBufferValid = true;
   deviceBufferValid = false;
   if (dimsChanged) dataVersion++;
@@ -331,6 +384,7 @@ void ManagedBuffer<T>::setCapacity(size_t newCapacity) {
     invalidateHostBuffer();
     deviceBufferValid = false;
     managedCapacity = newCapacity;
+    if (renderAttributeBuffer || renderTextureBuffer) notifyDeviceBufferWillInvalidate();
     if (renderAttributeBuffer) renderAttributeBuffer->setBufferSize(newCapacity);
     if (renderTextureBuffer) renderTextureBuffer->resize(static_cast<uint32_t>(newCapacity));
     return;
@@ -346,6 +400,7 @@ void ManagedBuffer<T>::setCapacity(size_t newCapacity) {
   managedCapacity = newCapacity;
 
   // Reallocate any existing GPU buffer in-place to accommodate the new capacity.
+  if (renderAttributeBuffer || renderTextureBuffer) notifyDeviceBufferWillInvalidate();
   if (renderAttributeBuffer) renderAttributeBuffer->setBufferSize(newCapacity);
   if (renderTextureBuffer) renderTextureBuffer->resize(static_cast<uint32_t>(newCapacity));
 
@@ -369,6 +424,7 @@ std::shared_ptr<render::AttributeBuffer> ManagedBuffer<T>::getRenderAttributeBuf
     managedCapacity = std::max(newSize, 2 * managedCapacity);
   }
   if (!renderAttributeBuffer->isSet() || renderAttributeBuffer->getBufferSize() != managedCapacity) {
+    if (renderAttributeBuffer->isSet()) notifyDeviceBufferWillInvalidate();
     renderAttributeBuffer->setBufferSize(managedCapacity);
   }
   currentSize = newSize;

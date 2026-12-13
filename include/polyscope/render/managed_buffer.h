@@ -26,7 +26,7 @@ struct GatherFromSpec;
  */
 class ManagedBufferBase {
 public:
-  virtual ~ManagedBufferBase() = default;
+  virtual ~ManagedBufferBase();
 
   // Ensure the GPU-side buffer is allocated and holds current data (running computeFunc() if needed/stale
   // and uploading host data if deviceBufferValid is false). Called by ShaderProgram::draw() before drawing.
@@ -42,6 +42,11 @@ public:
   // Defaults to false. Structures/quantities that support dynamic resizing opt in.
   bool getAllowResize() const { return allowResize; }
   void setAllowResize(bool val) { allowResize = val; }
+
+  // Register a global listener called right before any ManagedBuffer reallocates, releases, or destroys
+  // its GPU buffer (this exists mainly so CUDA-GL interop caches can unregister resources)
+  static uint64_t addDeviceBufferInvalidationCallback(std::function<void(uint64_t)> cb);
+  static void removeDeviceBufferInvalidationCallback(uint64_t callbackID);
 
   const std::string name;
   const uint64_t uniqueID;
@@ -59,6 +64,7 @@ protected:
   bool hasStaleDependency() const;
   void recordDependencyVersions();
   void releaseDeviceBufferIfUnused();
+  void notifyDeviceBufferWillInvalidate();
   void runComputeFunc();
 
   // True when the buffer has no valid data on host or device and is waiting to be computed.

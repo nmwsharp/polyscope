@@ -18,7 +18,7 @@
 //     myKernel<<<blocks, threads>>>(verts.data(), verts.size());
 //   }
 //
-// Note: each call registers/maps/unmaps/unregisters the GL resource (0.1-1.0 ms fixed sync overhead per buffer),
+// Note: each call registers/maps/unmaps/unregisters the GL resource (~0.2 ms fixed sync overhead per buffer),
 // so this is best for medium-to-large buffers. 2D texture interop supports 1/2/4-channel formats (not RGB32F).
 
 #pragma once
@@ -50,6 +50,7 @@
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 
 #include "polyscope/messages.h"
@@ -71,31 +72,112 @@ struct ResolveDeviceType {
   using type = typename std::conditional<std::is_void<DevT>::value, T, DevT>::type;
 };
 
-inline void registerAndMapAttributeBuffer(uint32_t nativeID, size_t requiredBytes, cudaStream_t stream,
-                                          const std::string& bufName, cudaGraphicsResource_t& outResource,
-                                          void*& outPtr) {
-  cudaGraphicsResource_t res = nullptr;
-  checkCudaError(cudaGraphicsGLRegisterBuffer(&res, nativeID, cudaGraphicsRegisterFlagsNone),
-                 "cudaGraphicsGLRegisterBuffer");
+// Caches cudaGraphicsResource_t registrations keyed by ManagedBuffer::uniqueID,
+// automatically unregistering via ManagedBufferBase's invalidation callback before realloc/destroy.
+class ResourceCache {
+public:
+  struct Entry {
+    cudaGraphicsResource_t resource = nullptr;
+    uint32_t nativeID = 0;
+    unsigned int registerFlags = 0;
+    bool isTexture = false;
+  };
 
-  cudaError_t err = cudaGraphicsMapResources(1, &res, stream);
-  if (err != cudaSuccess) {
-    cudaGraphicsUnregisterResource(res);
-    checkCudaError(err, "cudaGraphicsMapResources");
+  ResourceCache() {
+    callbackID_ =
+        render::ManagedBufferBase::addDeviceBufferInvalidationCallback([this](uint64_t uid) { invalidate(uid); });
   }
+
+  ~ResourceCache() {
+    render::ManagedBufferBase::removeDeviceBufferInvalidationCallback(callbackID_);
+    clear();
+  }
+
+  ResourceCache(const ResourceCache&) = delete;
+  ResourceCache& operator=(const ResourceCache&) = delete;
+
+  cudaGraphicsResource_t getOrRegisterBuffer(uint64_t uniqueID, uint32_t nativeID, unsigned int flags) {
+    auto it = entries_.find(uniqueID);
+    if (it != entries_.end()) {
+      if (!it->second.isTexture && it->second.nativeID == nativeID && it->second.registerFlags == flags) {
+        return it->second.resource;
+      }
+      unregisterEntry(it->second);
+      entries_.erase(it);
+    }
+
+    cudaGraphicsResource_t res = nullptr;
+    checkCudaError(cudaGraphicsGLRegisterBuffer(&res, nativeID, flags), "cudaGraphicsGLRegisterBuffer");
+    entries_[uniqueID] = Entry{res, nativeID, flags, false};
+    return res;
+  }
+
+  cudaGraphicsResource_t getOrRegisterTexture2D(uint64_t uniqueID, uint32_t nativeID, unsigned int flags) {
+    auto it = entries_.find(uniqueID);
+    if (it != entries_.end()) {
+      if (it->second.isTexture && it->second.nativeID == nativeID && it->second.registerFlags == flags) {
+        return it->second.resource;
+      }
+      unregisterEntry(it->second);
+      entries_.erase(it);
+    }
+
+    cudaGraphicsResource_t res = nullptr;
+    checkCudaError(cudaGraphicsGLRegisterImage(&res, nativeID, GL_TEXTURE_2D, flags), "cudaGraphicsGLRegisterImage");
+    entries_[uniqueID] = Entry{res, nativeID, flags, true};
+    return res;
+  }
+
+  void invalidate(uint64_t uniqueID) {
+    auto it = entries_.find(uniqueID);
+    if (it == entries_.end()) return;
+    Entry entry = it->second;
+    entries_.erase(it);
+    unregisterEntry(entry);
+  }
+
+  void clear() {
+    auto old = std::move(entries_);
+    entries_.clear();
+    for (auto& kv : old) {
+      unregisterEntry(kv.second);
+    }
+  }
+
+private:
+  static void unregisterEntry(const Entry& entry) {
+    if (entry.resource != nullptr) {
+      cudaGraphicsUnregisterResource(entry.resource);
+    }
+  }
+
+  std::unordered_map<uint64_t, Entry> entries_;
+  uint64_t callbackID_ = 0;
+};
+
+inline ResourceCache& getResourceCache() {
+  static ResourceCache cache;
+  return cache;
+}
+
+inline void registerAndMapAttributeBuffer(uint64_t uniqueID, uint32_t nativeID, size_t requiredBytes,
+                                          cudaStream_t stream, const std::string& bufName,
+                                          cudaGraphicsResource_t& outResource, void*& outPtr) {
+  cudaGraphicsResource_t res =
+      getResourceCache().getOrRegisterBuffer(uniqueID, nativeID, cudaGraphicsRegisterFlagsNone);
+
+  checkCudaError(cudaGraphicsMapResources(1, &res, stream), "cudaGraphicsMapResources");
 
   void* rawPtr = nullptr;
   size_t mappedBytes = 0;
-  err = cudaGraphicsResourceGetMappedPointer(&rawPtr, &mappedBytes, res);
+  cudaError_t err = cudaGraphicsResourceGetMappedPointer(&rawPtr, &mappedBytes, res);
   if (err != cudaSuccess) {
     cudaGraphicsUnmapResources(1, &res, stream);
-    cudaGraphicsUnregisterResource(res);
     checkCudaError(err, "cudaGraphicsResourceGetMappedPointer");
   }
 
   if (mappedBytes < requiredBytes) {
     cudaGraphicsUnmapResources(1, &res, stream);
-    cudaGraphicsUnregisterResource(res);
     polyscope::exception("polyscope::cuda: mapped OpenGL buffer size (" + std::to_string(mappedBytes) +
                          " bytes) is smaller than required (" + std::to_string(requiredBytes) + " bytes) for buffer '" +
                          bufName + "'");
@@ -105,25 +187,18 @@ inline void registerAndMapAttributeBuffer(uint32_t nativeID, size_t requiredByte
   outPtr = rawPtr;
 }
 
-inline void registerAndMapTexture2D(uint32_t nativeID, unsigned int registerFlags, uint32_t expectedWidth,
-                                    uint32_t expectedHeight, size_t expectedTexelBytes, cudaStream_t stream,
-                                    const std::string& bufName, cudaGraphicsResource_t& outResource,
-                                    cudaArray_t& outArray) {
-  cudaGraphicsResource_t res = nullptr;
-  checkCudaError(cudaGraphicsGLRegisterImage(&res, nativeID, GL_TEXTURE_2D, registerFlags),
-                 "cudaGraphicsGLRegisterImage");
+inline void registerAndMapTexture2D(uint64_t uniqueID, uint32_t nativeID, unsigned int registerFlags,
+                                    uint32_t expectedWidth, uint32_t expectedHeight, size_t expectedTexelBytes,
+                                    cudaStream_t stream, const std::string& bufName,
+                                    cudaGraphicsResource_t& outResource, cudaArray_t& outArray) {
+  cudaGraphicsResource_t res = getResourceCache().getOrRegisterTexture2D(uniqueID, nativeID, registerFlags);
 
-  cudaError_t err = cudaGraphicsMapResources(1, &res, stream);
-  if (err != cudaSuccess) {
-    cudaGraphicsUnregisterResource(res);
-    checkCudaError(err, "cudaGraphicsMapResources");
-  }
+  checkCudaError(cudaGraphicsMapResources(1, &res, stream), "cudaGraphicsMapResources");
 
   cudaArray_t cuArr = nullptr;
-  err = cudaGraphicsSubResourceGetMappedArray(&cuArr, res, 0, 0);
+  cudaError_t err = cudaGraphicsSubResourceGetMappedArray(&cuArr, res, 0, 0);
   if (err != cudaSuccess) {
     cudaGraphicsUnmapResources(1, &res, stream);
-    cudaGraphicsUnregisterResource(res);
     checkCudaError(err, "cudaGraphicsSubResourceGetMappedArray");
   }
 
@@ -133,14 +208,12 @@ inline void registerAndMapTexture2D(uint32_t nativeID, unsigned int registerFlag
   err = cudaArrayGetInfo(&desc, &extent, &arrFlags, cuArr);
   if (err != cudaSuccess) {
     cudaGraphicsUnmapResources(1, &res, stream);
-    cudaGraphicsUnregisterResource(res);
     checkCudaError(err, "cudaArrayGetInfo");
   }
 
   size_t actualTexelBytes = static_cast<size_t>(desc.x + desc.y + desc.z + desc.w) / 8;
   if (extent.width != expectedWidth || extent.height != expectedHeight || actualTexelBytes != expectedTexelBytes) {
     cudaGraphicsUnmapResources(1, &res, stream);
-    cudaGraphicsUnregisterResource(res);
     polyscope::exception("polyscope::cuda: mapped 2D texture mismatch on buffer '" + bufName + "': texture is " +
                          std::to_string(extent.width) + "x" + std::to_string(extent.height) + " (" +
                          std::to_string(actualTexelBytes) + " B/texel), expected " + std::to_string(expectedWidth) +
@@ -156,7 +229,7 @@ inline void registerAndMapTexture2D(uint32_t nativeID, unsigned int registerFlag
 
 
 // Move-only RAII guard for a CUDA-mapped attribute buffer.
-// Unmaps, unregisters, and calls markDeviceBufferUpdated() on destruction or unmap().
+// Unmaps and calls markDeviceBufferUpdated() on destruction or unmap().
 template <typename DevT>
 class MappedDeviceBuffer {
 public:
@@ -178,11 +251,6 @@ public:
       cudaError_t err = cudaGraphicsUnmapResources(1, &res, st);
       if (err != cudaSuccess && !unwinding) {
         polyscope::warning(std::string("CUDA interop error in cudaGraphicsUnmapResources: ") + cudaGetErrorString(err));
-      }
-      cudaError_t unregErr = cudaGraphicsUnregisterResource(res);
-      if (unregErr != cudaSuccess && !unwinding) {
-        polyscope::warning(std::string("CUDA interop error in cudaGraphicsUnregisterResource: ") +
-                           cudaGetErrorString(unregErr));
       }
     }
     if (buf != nullptr && !unwinding) {
@@ -230,10 +298,7 @@ public:
     resetState();
 
     if (res != nullptr) {
-      cudaError_t unmapErr = cudaGraphicsUnmapResources(1, &res, st);
-      cudaError_t unregErr = cudaGraphicsUnregisterResource(res);
-      detail::checkCudaError(unmapErr, "cudaGraphicsUnmapResources");
-      detail::checkCudaError(unregErr, "cudaGraphicsUnregisterResource");
+      detail::checkCudaError(cudaGraphicsUnmapResources(1, &res, st), "cudaGraphicsUnmapResources");
     }
     if (buf != nullptr) {
       buf->markDeviceBufferUpdated();
@@ -260,7 +325,7 @@ private:
 
 
 // Move-only RAII guard for a CUDA-mapped 2D texture (exposes cudaSurfaceObject_t and cudaArray_t).
-// Destroys the surface object, unmaps, unregisters, and calls markDeviceBufferUpdated() on scope exit.
+// Destroys the surface object, unmaps, and calls markDeviceBufferUpdated() on scope exit.
 class MappedDeviceTexture2D {
 public:
   MappedDeviceTexture2D() = default;
@@ -289,11 +354,6 @@ public:
       cudaError_t err = cudaGraphicsUnmapResources(1, &res, st);
       if (err != cudaSuccess && !unwinding) {
         polyscope::warning(std::string("CUDA interop error in cudaGraphicsUnmapResources: ") + cudaGetErrorString(err));
-      }
-      cudaError_t unregErr = cudaGraphicsUnregisterResource(res);
-      if (unregErr != cudaSuccess && !unwinding) {
-        polyscope::warning(std::string("CUDA interop error in cudaGraphicsUnregisterResource: ") +
-                           cudaGetErrorString(unregErr));
       }
     }
     if (buf != nullptr && !unwinding) {
@@ -346,10 +406,8 @@ public:
 
     cudaError_t surfErr = (surf != 0) ? cudaDestroySurfaceObject(surf) : cudaSuccess;
     cudaError_t unmapErr = (res != nullptr) ? cudaGraphicsUnmapResources(1, &res, st) : cudaSuccess;
-    cudaError_t unregErr = (res != nullptr) ? cudaGraphicsUnregisterResource(res) : cudaSuccess;
     detail::checkCudaError(surfErr, "cudaDestroySurfaceObject");
     detail::checkCudaError(unmapErr, "cudaGraphicsUnmapResources");
-    detail::checkCudaError(unregErr, "cudaGraphicsUnregisterResource");
 
     if (buf != nullptr) {
       buf->markDeviceBufferUpdated();
@@ -403,7 +461,8 @@ MappedDeviceBuffer<typename detail::ResolveDeviceType<DevT, T>::type> mapBuffer(
 
   cudaGraphicsResource_t res = nullptr;
   void* rawPtr = nullptr;
-  detail::registerAndMapAttributeBuffer(attrBuf->getNativeBufferID(), count * sizeof(T), stream, buf.name, res, rawPtr);
+  detail::registerAndMapAttributeBuffer(buf.uniqueID, attrBuf->getNativeBufferID(), count * sizeof(T), stream, buf.name,
+                                        res, rawPtr);
 
   return MappedDeviceBuffer<ActualDevT>(&buf, res, static_cast<ActualDevT*>(rawPtr), count, stream);
 }
@@ -457,8 +516,8 @@ MappedDeviceTexture2D mapTexture2D(render::ManagedBuffer<T>& buf, cudaStream_t s
   size_t texelBytes = static_cast<size_t>(sizeInBytes(texBuf->getFormat()));
   cudaGraphicsResource_t res = nullptr;
   cudaArray_t cuArr = nullptr;
-  detail::registerAndMapTexture2D(texBuf->getNativeBufferID(), cudaGraphicsRegisterFlagsSurfaceLoadStore, width, height,
-                                  texelBytes, stream, buf.name, res, cuArr);
+  detail::registerAndMapTexture2D(buf.uniqueID, texBuf->getNativeBufferID(), cudaGraphicsRegisterFlagsSurfaceLoadStore,
+                                  width, height, texelBytes, stream, buf.name, res, cuArr);
 
   cudaResourceDesc surfDesc;
   std::memset(&surfDesc, 0, sizeof(surfDesc));
@@ -469,7 +528,6 @@ MappedDeviceTexture2D mapTexture2D(render::ManagedBuffer<T>& buf, cudaStream_t s
   cudaError_t surfErr = cudaCreateSurfaceObject(&surfObj, &surfDesc);
   if (surfErr != cudaSuccess) {
     cudaGraphicsUnmapResources(1, &res, stream);
-    cudaGraphicsUnregisterResource(res);
     detail::checkCudaError(surfErr, "cudaCreateSurfaceObject");
   }
 
@@ -497,7 +555,8 @@ void updateBufferRaw(render::ManagedBuffer<T>& buf, const void* devicePtr, size_
 
     cudaGraphicsResource_t res = nullptr;
     void* rawPtr = nullptr;
-    registerAndMapAttributeBuffer(attrBuf->getNativeBufferID(), count * sizeof(T), stream, buf.name, res, rawPtr);
+    registerAndMapAttributeBuffer(buf.uniqueID, attrBuf->getNativeBufferID(), count * sizeof(T), stream, buf.name, res,
+                                  rawPtr);
 
     MappedDeviceBuffer<T> mapped(&buf, res, static_cast<T*>(rawPtr), count, stream);
     checkCudaError(cudaMemcpyAsync(mapped.data(), devicePtr, count * sizeof(T), cudaMemcpyDeviceToDevice, stream),
@@ -528,8 +587,8 @@ void updateBufferRaw(render::ManagedBuffer<T>& buf, const void* devicePtr, size_
     size_t texelBytes = static_cast<size_t>(sizeInBytes(texBuf->getFormat()));
     cudaGraphicsResource_t res = nullptr;
     cudaArray_t cuArr = nullptr;
-    registerAndMapTexture2D(texBuf->getNativeBufferID(), cudaGraphicsRegisterFlagsWriteDiscard, width, height,
-                            texelBytes, stream, buf.name, res, cuArr);
+    registerAndMapTexture2D(buf.uniqueID, texBuf->getNativeBufferID(), cudaGraphicsRegisterFlagsWriteDiscard, width,
+                            height, texelBytes, stream, buf.name, res, cuArr);
 
     MappedDeviceTexture2D mapped(&buf, res, cuArr, /*surface=*/0, width, height, stream);
     size_t rowBytes = static_cast<size_t>(width) * texelBytes;
