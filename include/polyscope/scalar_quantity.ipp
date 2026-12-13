@@ -7,9 +7,10 @@
 namespace polyscope {
 
 template <typename QuantityT>
-ScalarQuantity<QuantityT>::ScalarQuantity(QuantityT& quantity_, const std::vector<float>& values_, DataType dataType_)
+ScalarQuantity<QuantityT>::ScalarQuantity(QuantityT& quantity_, const std::vector<float>& values_, DataType dataType_,
+                                          bool allowSizeUpdates_)
     : quantity(quantity_), values(&quantity, quantity.uniquePrefix() + "values", std::vector<float>(values_)),
-      dataType(dataType_), dataRange(robustMinMax(values_, 1e-5)),
+      allowSizeUpdates(allowSizeUpdates_), dataType(dataType_), dataRange(robustMinMax(values_, 1e-5)),
       vizRangeMin(quantity.uniquePrefix() + "vizRangeMin", -777.), // set later,
       vizRangeMax(quantity.uniquePrefix() + "vizRangeMax", -777.), // including clearing cache
       colorBar(quantity), cMap(quantity.uniquePrefix() + "cmap", defaultColorMap(dataType)),
@@ -21,6 +22,7 @@ ScalarQuantity<QuantityT>::ScalarQuantity(QuantityT& quantity_, const std::vecto
       isolineContourThickness(quantity.uniquePrefix() + "isolineContourThickness", 0.3)
 
 {
+  if (allowSizeUpdates) values.setAllowResize(true);
   values.checkInvalidValues();
   colorBar.updateColormap(cMap.get());
   colorBar.buildHistogram(values_, dataType);
@@ -311,11 +313,20 @@ void ScalarQuantity<QuantityT>::exportColorbarToSVG(const std::string& filename)
 template <typename QuantityT>
 template <class V>
 void ScalarQuantity<QuantityT>::updateData(const V& newValues) {
-  validateSize(newValues, values.size(), "scalar quantity " + quantity.name);
+  if (!allowSizeUpdates) {
+    validateSize(newValues, values.size(), "scalar quantity " + quantity.name);
+  }
   auto d = standardizeArray<float, V>(newValues);
   values.resize(d.size());
   values.setDataHost(d);
-  values.markHostBufferUpdated();
+}
+
+template <typename QuantityT>
+void ScalarQuantity<QuantityT>::reserveCapacity(size_t newCapacity) {
+  if (!allowSizeUpdates) {
+    exception("scalar quantity '" + quantity.name + "' does not support dynamic size updates");
+  }
+  values.setCapacity(newCapacity);
 }
 
 

@@ -26,17 +26,6 @@ public:
   // Throws if the quantity buffer size doesn't match the parent mesh's vertex/face count.
   virtual void checkQuantitySizeMatchesParentStructure() override;
 
-  // Update the scalar values, allowing the count to change (e.g. after updateMesh()).
-  // For same-size updates, prefer ScalarQuantity::updateData() which validates the size.
-  template <class V>
-  void updateData(const V& newValues) {
-    auto newData = standardizeArray<float, V>(newValues);
-    values.resize(newData.size()); // amortized doubling handled by ManagedBuffer
-    values.setDataHost(newData);
-  }
-
-  void reserveCapacity(size_t newCapacity);
-
   const std::string definedOn;
 
 protected:

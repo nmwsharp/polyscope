@@ -36,6 +36,8 @@ SimpleTriangleMesh::SimpleTriangleMesh(std::string name, std::vector<glm::vec3> 
       selectionMode(uniquePrefix() + "selectionMode", MeshSelectionMode::Auto)
 // clang-format on
 {
+  vertices.setAllowResize(true);
+  faces.setAllowResize(true);
   cullWholeElements.setPassive(false);
   updateObjectSpaceBounds();
 }

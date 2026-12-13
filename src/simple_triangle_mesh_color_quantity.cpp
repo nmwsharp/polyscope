@@ -16,7 +16,7 @@ namespace polyscope {
 SimpleTriangleMeshColorQuantity::SimpleTriangleMeshColorQuantity(std::string name,
                                                                  const std::vector<glm::vec3>& colors_,
                                                                  std::string definedOn_, SimpleTriangleMesh& mesh_)
-    : SimpleTriangleMeshQuantity(name, mesh_, true), ColorQuantity(*this, colors_), definedOn(definedOn_) {}
+    : SimpleTriangleMeshQuantity(name, mesh_, true), ColorQuantity(*this, colors_, true), definedOn(definedOn_) {}
 
 void SimpleTriangleMeshColorQuantity::draw() {
   if (!isEnabled()) return;
@@ -60,8 +60,6 @@ void SimpleTriangleMeshColorQuantity::refresh() {
   program.reset();
   Quantity::refresh();
 }
-
-void SimpleTriangleMeshColorQuantity::reserveCapacity(size_t newCapacity) { colors.setCapacity(newCapacity); }
 
 std::string SimpleTriangleMeshColorQuantity::niceName() { return name + " (" + definedOn + " color)"; }
 

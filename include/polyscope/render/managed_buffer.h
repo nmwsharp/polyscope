@@ -32,8 +32,16 @@ public:
   // and uploading host data if deviceBufferValid is false). Called by ShaderProgram::draw() before drawing.
   virtual void ensureDeviceBufferPopulated() = 0;
 
+  // Tell Polyscope that you wrote updated data directly into the device-side attribute or texture buffer.
+  virtual void markDeviceBufferUpdated() = 0;
+
   // Returns true if a GPU-side attribute or texture buffer is currently allocated.
   bool hasDeviceBuffer() const;
+
+  // Whether this buffer's size/capacity may be changed after initial population.
+  // Defaults to false. Structures/quantities that support dynamic resizing opt in.
+  bool getAllowResize() const { return allowResize; }
+  void setAllowResize(bool val) { allowResize = val; }
 
   const std::string name;
   const uint64_t uniqueID;
@@ -68,6 +76,7 @@ protected:
 
   bool hostBufferValid;   // true if host-side data is current
   bool deviceBufferValid; // true if device-side buffer is allocated and holds current data
+  bool allowResize = false;
 
   // Explicit size and capacity.
   // Invariant: when hostBufferValid, data.size() == managedCapacity (the vector is always kept at full
@@ -305,7 +314,7 @@ public:
   // Tell Polyscope that you wrote updated data directly into the device-side attribute or texture buffer.
   // This MUST be called after externally writing to the buffer from getRenderAttributeBuffer() /
   // getRenderTextureBuffer() / getRenderAttributeBufferForOverwrite() above.
-  void markDeviceBufferUpdated();
+  void markDeviceBufferUpdated() override;
 
 
 protected:

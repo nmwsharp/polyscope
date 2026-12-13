@@ -124,6 +124,9 @@ SlicePlane::SlicePlane(std::string name_)
                       {nullptr, uniquePrefix() + "#slice4", sliceBufferDataArr[3]}}}
 
 {
+  for (int i = 0; i < 4; i++) {
+    sliceBufferArr[i].setAllowResize(true);
+  }
   render::engine->addSlicePlane(postfix);
   transformGizmo.setEnabled(true);
   transformGizmo.setInteractInLocalSpace(true);
@@ -257,9 +260,9 @@ void SlicePlane::setSliceAttributes(render::ShaderProgram& p) {
   }
 
   for (int i = 0; i < 4; i++) {
-    slicePosArr[i].reset(new render::ManagedBuffer<glm::vec3>(
-        nullptr, uniquePrefix() + "slicePos" + std::to_string(i),
-        render::gatherFrom(meshToInspect->vertexPositions, sliceBufferArr[i])));
+    slicePosArr[i].reset(
+        new render::ManagedBuffer<glm::vec3>(nullptr, uniquePrefix() + "slicePos" + std::to_string(i),
+                                             render::gatherFrom(meshToInspect->vertexPositions, sliceBufferArr[i])));
   }
   p.setAttribute("a_slice_1", *slicePosArr[0]);
   p.setAttribute("a_slice_2", *slicePosArr[1]);

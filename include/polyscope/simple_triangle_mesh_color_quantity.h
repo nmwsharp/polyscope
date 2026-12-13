@@ -25,17 +25,6 @@ public:
   // Throws if the quantity buffer size doesn't match the parent mesh's vertex/face count.
   virtual void checkQuantitySizeMatchesParentStructure() override;
 
-  // Update the color values, allowing the count to change (e.g. after updateMesh()).
-  // For same-size updates, prefer ColorQuantity::updateData() which validates the size.
-  template <class V>
-  void updateData(const V& newColors) {
-    auto newData = standardizeVectorArray<glm::vec3, 3>(newColors);
-    colors.resize(newData.size()); // amortized doubling handled by ManagedBuffer
-    colors.setDataHost(newData);
-  }
-
-  void reserveCapacity(size_t newCapacity);
-
   const std::string definedOn;
 
 protected:
@@ -65,8 +54,7 @@ public:
 
 class SimpleTriangleMeshFaceColorQuantity : public SimpleTriangleMeshColorQuantity {
 public:
-  SimpleTriangleMeshFaceColorQuantity(std::string name, const std::vector<glm::vec3>& colors,
-                                      SimpleTriangleMesh& mesh);
+  SimpleTriangleMeshFaceColorQuantity(std::string name, const std::vector<glm::vec3>& colors, SimpleTriangleMesh& mesh);
 
   virtual void createProgram() override;
   virtual void buildFaceInfoGUI(size_t fInd) override;
