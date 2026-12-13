@@ -16,7 +16,8 @@ namespace polyscope {
 SimpleTriangleMeshScalarQuantity::SimpleTriangleMeshScalarQuantity(std::string name, const std::vector<float>& values_,
                                                                    std::string definedOn_, SimpleTriangleMesh& mesh_,
                                                                    DataType dataType_)
-    : SimpleTriangleMeshQuantity(name, mesh_, true), ScalarQuantity(*this, values_, dataType_), definedOn(definedOn_) {}
+    : SimpleTriangleMeshQuantity(name, mesh_, true), ScalarQuantity(*this, values_, dataType_, true),
+      definedOn(definedOn_) {}
 
 void SimpleTriangleMeshScalarQuantity::checkQuantitySizeMatchesParentStructure() {
   size_t expected = (definedOn == "vertex") ? parent.nVertices() : parent.nFaces();
@@ -55,8 +56,6 @@ void SimpleTriangleMeshScalarQuantity::refresh() {
   program.reset();
   Quantity::refresh();
 }
-
-void SimpleTriangleMeshScalarQuantity::reserveCapacity(size_t newCapacity) { values.setCapacity(newCapacity); }
 
 std::string SimpleTriangleMeshScalarQuantity::niceName() { return name + " (" + definedOn + " scalar)"; }
 

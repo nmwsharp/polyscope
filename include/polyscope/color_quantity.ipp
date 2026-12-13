@@ -3,8 +3,11 @@
 namespace polyscope {
 
 template <typename QuantityT>
-ColorQuantity<QuantityT>::ColorQuantity(QuantityT& quantity_, const std::vector<glm::vec3>& colors_)
-    : quantity(quantity_), colors(&quantity, quantity.uniquePrefix() + "colors", std::vector<glm::vec3>(colors_)) {
+ColorQuantity<QuantityT>::ColorQuantity(QuantityT& quantity_, const std::vector<glm::vec3>& colors_,
+                                        bool allowSizeUpdates_)
+    : quantity(quantity_), colors(&quantity, quantity.uniquePrefix() + "colors", std::vector<glm::vec3>(colors_)),
+      allowSizeUpdates(allowSizeUpdates_) {
+  if (allowSizeUpdates) colors.setAllowResize(true);
   colors.checkInvalidValues();
 }
 
@@ -26,11 +29,20 @@ std::vector<std::string> ColorQuantity<QuantityT>::addColorRules(std::vector<std
 template <typename QuantityT>
 template <class V>
 void ColorQuantity<QuantityT>::updateData(const V& newColors) {
-  validateSize(newColors, colors.size(), "color quantity");
+  if (!allowSizeUpdates) {
+    validateSize(newColors, colors.size(), "color quantity");
+  }
   auto d = standardizeVectorArray<glm::vec3, 3>(newColors);
   colors.resize(d.size());
   colors.setDataHost(d);
-  colors.markHostBufferUpdated();
+}
+
+template <typename QuantityT>
+void ColorQuantity<QuantityT>::reserveCapacity(size_t newCapacity) {
+  if (!allowSizeUpdates) {
+    exception("color quantity '" + quantity.name + "' does not support dynamic size updates");
+  }
+  colors.setCapacity(newCapacity);
 }
 
 

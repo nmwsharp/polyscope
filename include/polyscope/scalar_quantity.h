@@ -20,7 +20,8 @@ namespace polyscope {
 template <typename QuantityT>
 class ScalarQuantity {
 public:
-  ScalarQuantity(QuantityT& quantity, const std::vector<float>& values, DataType dataType);
+  ScalarQuantity(QuantityT& quantity, const std::vector<float>& values, DataType dataType,
+                 bool allowSizeUpdates = false);
 
   // Build the ImGUI UIs for scalars
   void buildScalarUI();
@@ -32,8 +33,14 @@ public:
   // Set uniforms in rendering programs for scalars
   void setScalarUniforms(render::ShaderProgram& p);
 
+  // Replace the data currently in the quantity.
+  // Some structures allow the size to change, others do not.
   template <class V>
   void updateData(const V& newValues);
+
+  // When calling updateData() on a structure that allows size change, this (optionally) pre-allocates a maximum
+  // capacity internally. It is not mandatory to call this function; otherwise amortized doubling will be used.
+  void reserveCapacity(size_t newCapacity);
 
   // Export the current colorbar as an SVG file
   void exportColorbarToSVG(const std::string& filename);
@@ -44,6 +51,9 @@ public:
   // Wrapper around the actual buffer of scalar data stored in the class.
   // Interaction with the data (updating it on CPU or GPU side, accessing it, etc) happens through this wrapper.
   render::ManagedBuffer<float> values;
+
+  // Whether updateData() / reserveCapacity() may change the number of elements
+  const bool allowSizeUpdates;
 
   // === Get/set visualization parameters
 

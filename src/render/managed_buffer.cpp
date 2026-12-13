@@ -268,6 +268,10 @@ bool ManagedBuffer<T>::resize(size_t newSize) {
     exception("resize() is not valid for 2D/3D texture buffers; use setTextureSize() instead");
 
   bool sizeChanged = (newSize != currentSize);
+  if (sizeChanged && !allowResize && !dataGetsComputed && currentSize != 0) {
+    exception("ManagedBuffer '" + name + "' does not allow resizing (current size " + std::to_string(currentSize) +
+              ", requested " + std::to_string(newSize) + ")");
+  }
 
   if (newSize > managedCapacity) {
     // Reallocation needed: use amortized doubling for the new capacity.
@@ -316,6 +320,11 @@ void ManagedBuffer<T>::setCapacity(size_t newCapacity) {
 
   if (newCapacity == managedCapacity) return; // no-op
 
+  if (!allowResize && !dataGetsComputed && currentSize != 0) {
+    exception("ManagedBuffer '" + name + "' does not allow capacity changes (current capacity " +
+              std::to_string(managedCapacity) + ", requested " + std::to_string(newCapacity) + ")");
+  }
+
   if (isInNeedsComputeState() || hasStaleDependency()) {
     // Buffer has no valid current data to preserve — record the new capacity (and resize any
     // existing GPU buffer) and leave it in NeedsCompute state without allocating host storage.
@@ -347,6 +356,10 @@ void ManagedBuffer<T>::setCapacity(size_t newCapacity) {
 template <typename T>
 std::shared_ptr<render::AttributeBuffer> ManagedBuffer<T>::getRenderAttributeBufferForOverwrite(size_t newSize) {
   checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
+  if (newSize != currentSize && !allowResize && !dataGetsComputed && currentSize != 0) {
+    exception("ManagedBuffer '" + name + "' does not allow resizing (current size " + std::to_string(currentSize) +
+              ", requested " + std::to_string(newSize) + ")");
+  }
   invalidateHostBuffer();
   deviceBufferValid = false;
   if (!renderAttributeBuffer) {

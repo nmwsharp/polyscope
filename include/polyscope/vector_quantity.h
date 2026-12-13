@@ -85,21 +85,30 @@ template <typename QuantityT>
 class VectorQuantity : public VectorQuantityBase<QuantityT> {
 public:
   VectorQuantity(QuantityT& parent, const std::vector<glm::vec3>& vectors,
-                 render::ManagedBuffer<glm::vec3>& vectorRoots, VectorType vectorType);
+                 render::ManagedBuffer<glm::vec3>& vectorRoots, VectorType vectorType, bool allowSizeUpdates = false);
 
   void drawVectors();
   void refreshVectors();
 
+  // Replace the data currently in the quantity.
+  // Some structures allow the size to change, others do not.
   template <class V>
   void updateData(const V& newVectors);
   template <class V>
   void updateData2D(const V& newVectors);
+
+  // When calling updateData() on a structure that allows size change, this (optionally) pre-allocates a maximum
+  // capacity internally. It is not mandatory to call this function; otherwise amortized doubling will be used.
+  void reserveCapacity(size_t newCapacity);
 
   // === Members
 
   // Wrapper around the actual buffer of vector data stored in the class.
   // Interaction with the data (updating it on CPU or GPU side, accessing it, etc) happens through this wrapper.
   render::ManagedBuffer<glm::vec3> vectors;
+
+  // Whether updateData() / reserveCapacity() may change the number of elements
+  const bool allowSizeUpdates;
 
 
   // A buffer of root locations at which to draw the vectors. Not that this is _not_ owned by this class, it is just a

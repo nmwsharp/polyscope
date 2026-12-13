@@ -120,10 +120,12 @@ std::string VectorQuantityBase<QuantityT>::getMaterial() {
 
 template <typename QuantityT>
 VectorQuantity<QuantityT>::VectorQuantity(QuantityT& quantity_, const std::vector<glm::vec3>& vectors_,
-                                          render::ManagedBuffer<glm::vec3>& vectorRoots_, VectorType vectorType_)
+                                          render::ManagedBuffer<glm::vec3>& vectorRoots_, VectorType vectorType_,
+                                          bool allowSizeUpdates_)
     : VectorQuantityBase<QuantityT>(quantity_, vectorType_),
       vectors(&quantity_, quantity_.uniquePrefix() + "#values", std::vector<glm::vec3>(vectors_)),
-      vectorRoots(vectorRoots_) {
+      allowSizeUpdates(allowSizeUpdates_), vectorRoots(vectorRoots_) {
+  if (allowSizeUpdates) vectors.setAllowResize(true);
   vectors.checkInvalidValues();
   this->updateMaxLength();
 }
@@ -204,26 +206,36 @@ void VectorQuantity<QuantityT>::refreshVectors() {
 template <typename QuantityT>
 template <class T>
 void VectorQuantity<QuantityT>::updateData(const T& newVectors) {
-  validateSize(newVectors, this->vectors.size(), "vector quantity " + this->quantity.name);
+  if (!allowSizeUpdates) {
+    validateSize(newVectors, this->vectors.size(), "vector quantity " + this->quantity.name);
+  }
   auto d = standardizeVectorArray<glm::vec3, 3>(newVectors);
   this->vectors.resize(d.size());
   this->vectors.setDataHost(d);
-  this->vectors.markHostBufferUpdated();
   this->updateMaxLength();
 }
 
 template <typename QuantityT>
 template <class T>
 void VectorQuantity<QuantityT>::updateData2D(const T& newVectors) {
-  validateSize(newVectors, this->vectors.size(), "vector quantity " + this->quantity.name);
+  if (!allowSizeUpdates) {
+    validateSize(newVectors, this->vectors.size(), "vector quantity " + this->quantity.name);
+  }
   auto vectors3D = standardizeVectorArray<glm::vec3, 2>(newVectors);
   for (auto& v : vectors3D) {
     v.z = 0.;
   }
   this->vectors.resize(vectors3D.size());
   this->vectors.setDataHost(vectors3D);
-  this->vectors.markHostBufferUpdated();
   this->updateMaxLength();
+}
+
+template <typename QuantityT>
+void VectorQuantity<QuantityT>::reserveCapacity(size_t newCapacity) {
+  if (!allowSizeUpdates) {
+    exception("vector quantity '" + this->quantity.name + "' does not support dynamic size updates");
+  }
+  this->vectors.setCapacity(newCapacity);
 }
 
 // ================================================
