@@ -13,7 +13,14 @@ namespace polyscope {
 PointCloudParameterizationQuantity::PointCloudParameterizationQuantity(std::string name, PointCloud& cloud_,
                                                                        const std::vector<glm::vec2>& coords_,
                                                                        ParamCoordsType type_, ParamVizStyle style_)
-    : PointCloudQuantity(name, cloud_, true), ParameterizationQuantity(*this, coords_, type_, style_) {}
+    : PointCloudQuantity(name, cloud_, true), ParameterizationQuantity(*this, coords_, type_, style_, true) {}
+
+void PointCloudParameterizationQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (coords.size() != parent.nPoints()) {
+    exception("PointCloud parameterization quantity '" + name + "' has " + std::to_string(coords.size()) +
+              " values but parent point cloud has " + std::to_string(parent.nPoints()) + " points");
+  }
+}
 
 
 void PointCloudParameterizationQuantity::draw() {

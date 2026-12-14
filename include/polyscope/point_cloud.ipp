@@ -35,16 +35,24 @@ PointCloud* registerPointCloud2D(std::string name, const T& points) {
 
 template <class V>
 void PointCloud::updatePointPositions(const V& newPositions) {
-  validateSize(newPositions, nPoints(), "point cloud updated positions " + name);
+  size_t newSize = adaptorF_size(newPositions);
+  if (newSize != nPoints()) {
+    exception("PointCloud [" + name + "] updatePointPositions() size mismatch: expected " + std::to_string(nPoints()) +
+              " points, got " + std::to_string(newSize) +
+              ". Use updatePoints() if you want to change the number of points.");
+  }
   auto d = standardizeVectorArray<glm::vec3, 3>(newPositions);
-  points.resize(d.size());
   points.setDataHost(d);
-  points.markHostBufferUpdated();
 }
 
 template <class V>
 void PointCloud::updatePointPositions2D(const V& newPositions2D) {
-  validateSize(newPositions2D, nPoints(), "point cloud updated positions " + name);
+  size_t newSize = adaptorF_size(newPositions2D);
+  if (newSize != nPoints()) {
+    exception("PointCloud [" + name + "] updatePointPositions2D() size mismatch: expected " +
+              std::to_string(nPoints()) + " points, got " + std::to_string(newSize) +
+              ". Use updatePoints2D() if you want to change the number of points.");
+  }
   std::vector<glm::vec3> positions3D = standardizeVectorArray<glm::vec3, 2>(newPositions2D);
   for (glm::vec3& v : positions3D) {
     v.z = 0.;
@@ -52,6 +60,32 @@ void PointCloud::updatePointPositions2D(const V& newPositions2D) {
 
   // Call the main version
   updatePointPositions(positions3D);
+}
+
+template <class V>
+void PointCloud::updatePoints(const V& newPositions) {
+  if (adaptorF_size(newPositions) == nPoints()) {
+    updatePointPositions(newPositions);
+    return;
+  }
+  auto d = standardizeVectorArray<glm::vec3, 3>(newPositions);
+  points.resize(d.size()); // amortized doubling handled by ManagedBuffer
+  points.setDataHost(d);
+}
+
+template <class V>
+void PointCloud::updatePoints2D(const V& newPositions2D) {
+  if (adaptorF_size(newPositions2D) == nPoints()) {
+    updatePointPositions2D(newPositions2D);
+    return;
+  }
+  std::vector<glm::vec3> positions3D = standardizeVectorArray<glm::vec3, 2>(newPositions2D);
+  for (glm::vec3& v : positions3D) {
+    v.z = 0.;
+  }
+
+  // Call the main version
+  updatePoints(positions3D);
 }
 
 

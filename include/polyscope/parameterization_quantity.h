@@ -17,13 +17,17 @@ template <typename QuantityT>
 class ParameterizationQuantity {
 public:
   ParameterizationQuantity(QuantityT& quantity, const std::vector<glm::vec2>& coords_, ParamCoordsType type_,
-                           ParamVizStyle style_);
+                           ParamVizStyle style_, bool allowSizeUpdates = false);
 
   void buildParameterizationUI();
   virtual void buildParameterizationOptionsUI(); // called inside of an options menu
 
   template <class V>
   void updateCoords(const V& newCoords);
+
+  // When calling updateCoords() on a structure that allows size change, this (optionally) pre-allocates a maximum
+  // capacity to avoid reallocating as the size changes.
+  void reserveCapacity(size_t newCapacity);
 
   // === Members
   QuantityT& quantity;
@@ -35,6 +39,9 @@ public:
   render::ManagedBuffer<float> islandLabels; // only optionally populated. should be integers.
 
   const ParamCoordsType coordsType;
+
+  // Whether updateCoords() / reserveCapacity() may change the number of elements
+  const bool allowSizeUpdates;
 
   // === Get/set visualization parameters
 

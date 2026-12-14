@@ -11,7 +11,14 @@ namespace polyscope {
 
 PointCloudColorQuantity::PointCloudColorQuantity(std::string name, const std::vector<glm::vec3>& values_,
                                                  PointCloud& pointCloud_)
-    : PointCloudQuantity(name, pointCloud_, true), ColorQuantity(*this, values_) {}
+    : PointCloudQuantity(name, pointCloud_, true), ColorQuantity(*this, values_, true) {}
+
+void PointCloudColorQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (colors.size() != parent.nPoints()) {
+    exception("PointCloud color quantity '" + name + "' has " + std::to_string(colors.size()) +
+              " values but parent point cloud has " + std::to_string(parent.nPoints()) + " points");
+  }
+}
 
 void PointCloudColorQuantity::draw() {
   if (!isEnabled()) return;

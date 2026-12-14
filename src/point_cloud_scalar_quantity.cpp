@@ -11,7 +11,14 @@ namespace polyscope {
 
 PointCloudScalarQuantity::PointCloudScalarQuantity(std::string name, const std::vector<float>& values_,
                                                    PointCloud& pointCloud_, DataType dataType_)
-    : PointCloudQuantity(name, pointCloud_, true), ScalarQuantity(*this, values_, dataType_) {}
+    : PointCloudQuantity(name, pointCloud_, true), ScalarQuantity(*this, values_, dataType_, true) {}
+
+void PointCloudScalarQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (values.size() != parent.nPoints()) {
+    exception("PointCloud scalar quantity '" + name + "' has " + std::to_string(values.size()) +
+              " values but parent point cloud has " + std::to_string(parent.nPoints()) + " points");
+  }
+}
 
 void PointCloudScalarQuantity::draw() {
   if (!isEnabled()) return;

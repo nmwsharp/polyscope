@@ -289,3 +289,38 @@ TEST_F(PolyscopeTest, PointCloudScalarTransparency) {
 
   polyscope::removeAllStructures();
 }
+
+TEST_F(PolyscopeTest, PointCloudDynamicResize) {
+  auto psPoints = polyscope::registerPointCloud("dynamic_pc", std::vector<glm::vec3>(4, {0, 0, 0}));
+  psPoints->reservePointCapacity(16);
+  auto sq = psPoints->addScalarQuantity("s", std::vector<float>(4, 1.f));
+  auto cq = psPoints->addColorQuantity("c", std::vector<glm::vec3>(4, {0.2f, 0.4f, 0.6f}));
+  auto vq = psPoints->addVectorQuantity("v", std::vector<glm::vec3>(4, {0.f, 1.f, 0.f}));
+  auto pq = psPoints->addParameterizationQuantity("uv", std::vector<glm::vec2>(4, {0.5f, 0.5f}));
+  sq->setEnabled(true);
+  polyscope::show(2);
+
+  // updatePointPositions rejects size change; updatePoints grows past capacity
+  std::vector<glm::vec3> pts(24, {0.5f, 0.5f, 0.5f});
+  EXPECT_THROW(psPoints->updatePointPositions(pts), std::runtime_error);
+  psPoints->updatePoints(pts);
+  EXPECT_EQ(psPoints->nPoints(), 24u);
+  EXPECT_THROW(polyscope::show(1), std::runtime_error); // stale quantity sizes
+
+  sq->updateData(std::vector<float>(24, 2.f));
+  cq->updateData(std::vector<glm::vec3>(24, {0.8f, 0.1f, 0.2f}));
+  vq->updateData(std::vector<glm::vec3>(24, {1.f, 0.f, 0.f}));
+  pq->updateCoords(std::vector<glm::vec2>(24, {0.1f, 0.9f}));
+  polyscope::show(2);
+  polyscope::pickAtBufferInds(glm::ivec2(50, 50));
+
+  // Shrink to empty
+  psPoints->updatePoints(std::vector<glm::vec3>{});
+  sq->updateData(std::vector<float>{});
+  cq->updateData(std::vector<glm::vec3>{});
+  vq->updateData(std::vector<glm::vec3>{});
+  pq->updateCoords(std::vector<glm::vec2>{});
+  polyscope::show(2);
+
+  polyscope::removeAllStructures();
+}

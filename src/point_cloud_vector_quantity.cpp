@@ -16,7 +16,14 @@ PointCloudVectorQuantity::PointCloudVectorQuantity(std::string name, std::vector
                                                    PointCloud& pointCloud_, VectorType vectorType_)
 
     : PointCloudQuantity(name, pointCloud_),
-      VectorQuantity<PointCloudVectorQuantity>(*this, vectors_, parent.points, vectorType_) {}
+      VectorQuantity<PointCloudVectorQuantity>(*this, vectors_, parent.points, vectorType_, true) {}
+
+void PointCloudVectorQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (vectors.size() != parent.nPoints()) {
+    exception("PointCloud vector quantity '" + name + "' has " + std::to_string(vectors.size()) +
+              " values but parent point cloud has " + std::to_string(parent.nPoints()) + " points");
+  }
+}
 
 void PointCloudVectorQuantity::draw() {
   if (!isEnabled()) return;

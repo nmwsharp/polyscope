@@ -38,6 +38,12 @@ SimpleTriangleMesh::SimpleTriangleMesh(std::string name, std::vector<glm::vec3> 
 {
   vertices.setAllowResize(true);
   faces.setAllowResize(true);
+  vertices.addDataChangedCallback([this](bool sizeChanged) {
+    if (sizeChanged) resetSelectionIfStructure(this);
+  });
+  faces.addDataChangedCallback([this](bool sizeChanged) {
+    if (sizeChanged) resetSelectionIfStructure(this);
+  });
   cullWholeElements.setPassive(false);
   updateObjectSpaceBounds();
 }
@@ -468,11 +474,12 @@ SimpleTriangleMeshPickResult SimpleTriangleMesh::interpretPickResult(const PickR
 }
 
 void SimpleTriangleMesh::buildPickUI(const PickResult& rawResult) {
-  checkAllQuantitySizesMatch();
-
   SimpleTriangleMeshPickResult result = interpretPickResult(rawResult);
 
-  if (result.index < 0) return;
+  if (result.index < 0) {
+    resetSelectionIfStructure(this);
+    return;
+  }
 
   if (result.elementType == MeshElement::VERTEX) {
     ImGui::TextUnformatted(("Vertex #" + std::to_string(result.index)).c_str());

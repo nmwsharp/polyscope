@@ -36,12 +36,14 @@ std::string styleName(ParamVizStyle v) {
 template <typename QuantityT>
 ParameterizationQuantity<QuantityT>::ParameterizationQuantity(QuantityT& quantity_,
                                                               const std::vector<glm::vec2>& coords_,
-                                                              ParamCoordsType type_, ParamVizStyle style_)
+                                                              ParamCoordsType type_, ParamVizStyle style_,
+                                                              bool allowSizeUpdates_)
     : quantity(quantity_),
 
       // buffers
       coords(&quantity, quantity.uniquePrefix() + "#coords", std::vector<glm::vec2>(coords_)),
       islandLabels(&quantity, quantity.uniquePrefix() + "#islandLabels", std::vector<float>{}), coordsType(type_),
+      allowSizeUpdates(allowSizeUpdates_),
 
       // options
       checkerSize(quantity.uniquePrefix() + "#checkerSize", 0.02),
@@ -53,6 +55,7 @@ ParameterizationQuantity<QuantityT>::ParameterizationQuantity(QuantityT& quantit
       altDarkness(quantity.uniquePrefix() + "#altDarkness", 0.5), cMap(quantity.uniquePrefix() + "#cMap", "phase")
 
 {
+  if (allowSizeUpdates) coords.setAllowResize(true);
   coords.checkInvalidValues();
 }
 
@@ -225,11 +228,20 @@ void ParameterizationQuantity<QuantityT>::setParameterizationUniforms(render::Sh
 template <typename QuantityT>
 template <class V>
 void ParameterizationQuantity<QuantityT>::updateCoords(const V& newCoords) {
-  validateSize(newCoords, coords.size(), "parameterization quantity " + quantity.name);
+  if (!allowSizeUpdates) {
+    validateSize(newCoords, coords.size(), "parameterization quantity " + quantity.name);
+  }
   auto d = standardizeVectorArray<glm::vec2, 2>(newCoords);
   coords.resize(d.size());
   coords.setDataHost(d);
-  coords.markHostBufferUpdated();
+}
+
+template <typename QuantityT>
+void ParameterizationQuantity<QuantityT>::reserveCapacity(size_t newCapacity) {
+  if (!allowSizeUpdates) {
+    exception("parameterization quantity '" + quantity.name + "' does not support dynamic size updates");
+  }
+  coords.setCapacity(newCapacity);
 }
 
 template <typename QuantityT>
