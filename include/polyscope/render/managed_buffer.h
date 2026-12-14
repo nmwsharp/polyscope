@@ -43,6 +43,12 @@ public:
   bool getAllowResize() const { return allowResize; }
   void setAllowResize(bool val) { allowResize = val; }
 
+  // Register a listener called whenever this buffer's contents or logical size change (via setDataHost(),
+  // markHostBufferUpdated(), markDeviceBufferUpdated(), resize(), getRenderAttributeBufferForOverwrite(), or
+  // setTextureSize()). The bool argument is true if the logical size changed.
+  uint64_t addDataChangedCallback(std::function<void(bool)> cb);
+  void removeDataChangedCallback(uint64_t callbackID);
+
   // Register a global listener called right before any ManagedBuffer reallocates, releases, or destroys
   // its GPU buffer (this exists mainly so CUDA-GL interop caches can unregister resources)
   static uint64_t addDeviceBufferInvalidationCallback(std::function<void(uint64_t)> cb);
@@ -65,6 +71,7 @@ protected:
   void recordDependencyVersions();
   void releaseDeviceBufferIfUnused();
   void notifyDeviceBufferWillInvalidate();
+  void notifyDataChanged(bool sizeChanged);
   void runComputeFunc();
 
   // True when the buffer has no valid data on host or device and is waiting to be computed.
@@ -83,6 +90,7 @@ protected:
   bool hostBufferValid;   // true if host-side data is current
   bool deviceBufferValid; // true if device-side buffer is allocated and holds current data
   bool allowResize = false;
+  std::vector<std::pair<uint64_t, std::function<void(bool)>>> dataChangedCallbacks;
 
   // Explicit size and capacity.
   // Invariant: when hostBufferValid, data.size() == managedCapacity (the vector is always kept at full

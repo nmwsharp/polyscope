@@ -35,7 +35,7 @@ class PointCloudVectorQuantity;
 
 
 struct PointCloudPickResult {
-  int64_t index;
+  int64_t index = -1;
 };
 
 class PointCloud : public Structure {
@@ -91,12 +91,25 @@ public:
                                                 VectorType vectorType = VectorType::STANDARD);
 
   // === Mutate
+
+  // Update point positions; point count must stay the same (use updatePoints() / updatePoints2D() to change the
+  // number of points).
   template <class V>
   void updatePointPositions(const V& newPositions);
   template <class V>
   void updatePointPositions2D(const V& newPositions);
 
+  // Update point positions; point count may change.
+  template <class V>
+  void updatePoints(const V& newPositions);
+  template <class V>
+  void updatePoints2D(const V& newPositions);
+
+  // (optionally) pre-allocates capacity to avoid reallocations on future updatePoints() calls.
+  void reservePointCapacity(size_t nPoints);
+
   // === Set point size from a scalar quantity
+
   // effect is multiplicative with pointRadius
   // negative values are always clamped to 0
   // if autoScale==true, values are rescaled such that the largest has size 1
@@ -105,11 +118,14 @@ public:
   void clearPointRadiusQuantity();
 
   // === Set transparency alpha from a scalar quantity
+
   // effect is multiplicative with other transparency values
   // values are clamped to [0,1]
   void setTransparencyQuantity(PointCloudScalarQuantity* quantity);
   void setTransparencyQuantity(std::string name);
   void clearTransparencyQuantity();
+
+  // === Accessors
 
   // The points that make up this point cloud
   // Normally, the values are stored here. But if the render buffer
@@ -162,7 +178,6 @@ public:
 
 
 private:
-
   // === Visualization parameters
   PersistentValue<std::string> pointRenderMode;
   PersistentValue<glm::vec3> pointColor;
@@ -178,6 +193,8 @@ private:
   // Do setup work related to drawing, including allocating openGL data
   void ensureRenderProgramPrepared();
   void ensurePickProgramPrepared();
+  void setPickUniforms(render::ShaderProgram& p);
+  void checkAllQuantitySizesMatch();
 
   // === Quantity adder implementations
   PointCloudScalarQuantity* addScalarQuantityImpl(std::string name, const std::vector<float>& data, DataType type);
@@ -201,6 +218,10 @@ private:
   // TODO make these PersistentValue<>?
   std::string transparencyQuantityName = "";               // empty string means none
   PointCloudScalarQuantity& resolveTransparencyQuantity(); // helper
+
+  // == Picking related things
+  size_t pickStart = 0;
+  size_t pickRangeSize = 0;
 };
 
 // Shorthand to add a point cloud to polyscope

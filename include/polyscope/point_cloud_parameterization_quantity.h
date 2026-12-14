@@ -21,6 +21,7 @@ public:
   virtual void buildPickUI(size_t ind) override;
   virtual void refresh() override;
   virtual std::string niceName() override;
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 
 
 protected:

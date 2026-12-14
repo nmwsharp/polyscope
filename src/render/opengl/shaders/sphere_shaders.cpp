@@ -483,6 +483,35 @@ const ShaderReplacementRule SPHERE_PROPAGATE_COLOR (
     /* textures */ {}
 );
 
+// Encodes the pick color for each point directly from gl_PrimitiveIDIn + pickStart, with no color attribute buffer.
+// Delegates encoding to pickIndexToColor() in common.cpp (see there for the bit layout).
+const ShaderReplacementRule SPHERE_PROPAGATE_PICK(
+    /* rule name */ "SPHERE_PROPAGATE_PICK",
+    { /* replacement sources */
+      {"GEOM_DECLARATIONS", R"(
+          flat out uint a_pickPrimIDToFrag;
+        )"},
+      {"GEOM_PER_EMIT", R"(
+          a_pickPrimIDToFrag = uint(gl_PrimitiveIDIn);
+        )"},
+      {"FRAG_DECLARATIONS", R"(
+          flat in uint a_pickPrimIDToFrag;
+          uniform uint u_pickStartLow;   // lower 32 bits of the global pick index for point 0
+          uniform uint u_pickStartHigh;  // upper 32 bits of the global pick index for point 0
+          vec3 pickIndexToColor(uint pickStartLow, uint pickStartHigh, uint primID); // defined in common.cpp
+        )"},
+      {"GENERATE_SHADE_VALUE", R"(
+          vec3 shadeColor = pickIndexToColor(u_pickStartLow, u_pickStartHigh, a_pickPrimIDToFrag);
+        )"},
+    },
+    /* uniforms */ {
+      {"u_pickStartLow",  RenderDataType::UInt},
+      {"u_pickStartHigh", RenderDataType::UInt},
+    },
+    /* attributes */ {},
+    /* textures */ {}
+);
+
 const ShaderReplacementRule SPHERE_CULLPOS_FROM_CENTER(
     /* rule name */ "SPHERE_CULLPOS_FROM_CENTER",
     { /* replacement sources */

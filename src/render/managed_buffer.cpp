@@ -67,6 +67,28 @@ void ManagedBufferBase::notifyDeviceBufferWillInvalidate() {
   }
 }
 
+uint64_t ManagedBufferBase::addDataChangedCallback(std::function<void(bool)> cb) {
+  uint64_t id = internal::getNextUniqueID();
+  dataChangedCallbacks.push_back({id, std::move(cb)});
+  return id;
+}
+
+void ManagedBufferBase::removeDataChangedCallback(uint64_t callbackID) {
+  for (auto it = dataChangedCallbacks.begin(); it != dataChangedCallbacks.end(); ++it) {
+    if (it->first == callbackID) {
+      dataChangedCallbacks.erase(it);
+      return;
+    }
+  }
+}
+
+void ManagedBufferBase::notifyDataChanged(bool sizeChanged) {
+  if (dataChangedCallbacks.empty()) return;
+  for (size_t i = 0; i < dataChangedCallbacks.size(); i++) {
+    dataChangedCallbacks[i].second(sizeChanged);
+  }
+}
+
 void ManagedBufferBase::invalidateHostBuffer() {
   hostBufferValid = false;
   // Note: data.clear() is handled by ManagedBuffer<T> which overrides this conceptually by
@@ -286,7 +308,10 @@ void ManagedBuffer<T>::setTextureSize(uint32_t sizeX_, uint32_t sizeY_) {
   }
   hostBufferValid = true;
   deviceBufferValid = false;
-  if (dimsChanged) dataVersion++;
+  if (dimsChanged) {
+    dataVersion++;
+    notifyDataChanged(true);
+  }
 }
 
 template <typename T>
@@ -306,7 +331,10 @@ void ManagedBuffer<T>::setTextureSize(uint32_t sizeX_, uint32_t sizeY_, uint32_t
   }
   hostBufferValid = true;
   deviceBufferValid = false;
-  if (dimsChanged) dataVersion++;
+  if (dimsChanged) {
+    dataVersion++;
+    notifyDataChanged(true);
+  }
 }
 
 template <typename T>
@@ -340,7 +368,10 @@ bool ManagedBuffer<T>::resize(size_t newSize) {
       sizeX = static_cast<uint32_t>(newSize);
     }
 
-    if (sizeChanged) dataVersion++;
+    if (sizeChanged) {
+      dataVersion++;
+      notifyDataChanged(true);
+    }
     return true;
   } else {
     // No reallocation: just update currentSize.
@@ -358,7 +389,10 @@ bool ManagedBuffer<T>::resize(size_t newSize) {
       sizeX = static_cast<uint32_t>(newSize);
     }
 
-    if (sizeChanged) dataVersion++;
+    if (sizeChanged) {
+      dataVersion++;
+      notifyDataChanged(true);
+    }
     return false;
   }
 }
@@ -411,7 +445,8 @@ void ManagedBuffer<T>::setCapacity(size_t newCapacity) {
 template <typename T>
 std::shared_ptr<render::AttributeBuffer> ManagedBuffer<T>::getRenderAttributeBufferForOverwrite(size_t newSize) {
   checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
-  if (newSize != currentSize && !allowResize && !dataGetsComputed && currentSize != 0) {
+  bool sizeChanged = (newSize != currentSize);
+  if (sizeChanged && !allowResize && !dataGetsComputed && currentSize != 0) {
     exception("ManagedBuffer '" + name + "' does not allow resizing (current size " + std::to_string(currentSize) +
               ", requested " + std::to_string(newSize) + ")");
   }
@@ -428,6 +463,9 @@ std::shared_ptr<render::AttributeBuffer> ManagedBuffer<T>::getRenderAttributeBuf
     renderAttributeBuffer->setBufferSize(managedCapacity);
   }
   currentSize = newSize;
+  if (sizeChanged) {
+    notifyDataChanged(true);
+  }
   return renderAttributeBuffer;
 }
 
@@ -486,6 +524,7 @@ void ManagedBuffer<T>::setDataHost(const std::vector<T>& newData) {
   // Restore the invariant (data may have been cleared by invalidateHostBuffer()).
   if (data.size() != managedCapacity) data.resize(managedCapacity);
   std::copy(newData.begin(), newData.end(), data.begin());
+  bool sizeChanged = (newData.size() != currentSize);
   currentSize = newData.size();
   if (deviceBufferType == DeviceBufferType::Texture1d) {
     sizeX = static_cast<uint32_t>(newData.size());
@@ -493,6 +532,7 @@ void ManagedBuffer<T>::setDataHost(const std::vector<T>& newData) {
   hostBufferValid = true;
   deviceBufferValid = false;
   dataVersion++;
+  notifyDataChanged(sizeChanged);
   requestRedraw();
 }
 
@@ -508,6 +548,7 @@ void ManagedBuffer<T>::markHostBufferUpdated() {
   hostBufferValid = true;
   deviceBufferValid = false;
   dataVersion++;
+  notifyDataChanged(false);
   requestRedraw();
 }
 
@@ -675,6 +716,7 @@ void ManagedBuffer<T>::markDeviceBufferUpdated() {
   invalidateHostBuffer(); // also clears data
   deviceBufferValid = true;
   dataVersion++;
+  notifyDataChanged(false);
   requestRedraw();
 }
 

@@ -18,6 +18,9 @@ public:
 
   // Build GUI info about a point
   virtual void buildInfoGUI(size_t pointInd);
+
+  // Throws if this quantity's data size doesn't match the parent point cloud's current point count.
+  virtual void checkQuantitySizeMatchesParentStructure() {}
 };
 
 

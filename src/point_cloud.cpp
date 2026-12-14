@@ -34,6 +34,10 @@ PointCloud::PointCloud(std::string name, std::vector<glm::vec3> points_)
       material(uniquePrefix() + "material", "clay")
 // clang-format on
 {
+  points.setAllowResize(true);
+  points.addDataChangedCallback([this](bool sizeChanged) {
+    if (sizeChanged) resetSelectionIfStructure(this);
+  });
   points.checkInvalidValues();
   cullWholeElements.setPassive(true);
   updateObjectSpaceBounds();
@@ -67,10 +71,18 @@ void PointCloud::setPointCloudUniforms(render::ShaderProgram& p) {
   p.setDrawCount(nPoints());
 }
 
+void PointCloud::checkAllQuantitySizesMatch() {
+  for (auto& x : quantities) {
+    static_cast<PointCloudQuantity*>(x.second.get())->checkQuantitySizeMatchesParentStructure();
+  }
+}
+
 void PointCloud::draw() {
   if (!isEnabled()) {
     return;
   }
+
+  checkAllQuantitySizesMatch();
 
   // If the user creates a very big point cloud using sphere mode, print a warning
   // (this warning is only printed once, and only if verbosity is high enough)
@@ -125,12 +137,15 @@ void PointCloud::drawPick() {
     return;
   }
 
+  checkAllQuantitySizesMatch();
+
   // Ensure we have prepared buffers
   ensurePickProgramPrepared();
 
   // Set uniforms
   setStructureUniforms(*pickProgram);
   setPointCloudUniforms(*pickProgram);
+  setPickUniforms(*pickProgram);
 
   pickProgram->draw();
 
@@ -175,31 +190,32 @@ void PointCloud::ensureRenderProgramPrepared() {
 }
 
 void PointCloud::ensurePickProgramPrepared() {
-  ensureRenderProgramPrepared();
+  if (!pickProgram) {
+    // Create a new pick program
+    // clang-format off
+    pickProgram = render::engine->requestShader(
+        getShaderNameForRenderMode(),
+        addPointCloudRules({"SPHERE_PROPAGATE_PICK"}, true),
+        render::ShaderReplacementDefaults::Pick
+    );
+    // clang-format on
 
-  // Request pick indices
-  size_t pickCount = nPoints();
-  size_t pickStart = pick::requestPickBufferRange(this, pickCount);
-
-  // Create a new pick program
-  // clang-format off
-  pickProgram = render::engine->requestShader(
-      getShaderNameForRenderMode(), 
-      addPointCloudRules({"SPHERE_PROPAGATE_COLOR"}, true),
-      render::ShaderReplacementDefaults::Pick
-  );
-  // clang-format on
-
-  setPointProgramGeometryAttributes(*pickProgram);
-
-  // Fill color buffer with packed point indices
-  std::vector<glm::vec3> pickColors(pickCount);
-  for (size_t i = 0; i < pickCount; i++) {
-    pickColors[i] = pick::indToVec(i + pickStart);
+    setPointProgramGeometryAttributes(*pickProgram);
   }
 
-  // Store data in buffers
-  pickProgram->setAttribute("a_color", pickColors);
+  // Ensure pick index range covers all points (allocate for capacity so amortized doubling avoids frequent reallocs)
+  if (nPoints() > pickRangeSize) {
+    pickRangeSize = points.capacity();
+    pickStart = pick::requestPickBufferRange(this, pickRangeSize);
+  }
+}
+
+void PointCloud::setPickUniforms(render::ShaderProgram& p) {
+  // Encode pickStart as two uint uniforms for the shader's 64-bit index arithmetic.
+  // NOTE: must stay in sync with SPHERE_PROPAGATE_PICK in sphere_shaders.cpp
+  // and with pick::indToVec() / pick::bitsForPickPacking in pick.ipp.
+  p.setUniform("u_pickStartLow", static_cast<uint32_t>(pickStart & 0xFFFFFFFFull));
+  p.setUniform("u_pickStartHigh", static_cast<uint32_t>(pickStart >> 32));
 }
 
 void PointCloud::setPointProgramGeometryAttributes(render::ShaderProgram& p) {
@@ -246,9 +262,7 @@ PointCloudPickResult PointCloud::interpretPickResult(const PickResult& rawResult
   PointCloudPickResult result;
 
   if (rawResult.localIndex < nPoints()) {
-    result.index = rawResult.localIndex;
-  } else {
-    exception("Bad pick index in point cloud");
+    result.index = static_cast<int64_t>(rawResult.localIndex);
   }
 
   return result;
@@ -297,8 +311,11 @@ PointCloudScalarQuantity& PointCloud::resolvePointRadiusQuantity() {
 }
 
 void PointCloud::buildPickUI(const PickResult& rawResult) {
-
   PointCloudPickResult result = interpretPickResult(rawResult);
+  if (result.index < 0) {
+    resetSelectionIfStructure(this);
+    return;
+  }
 
   ImGui::TextUnformatted(("point #" + std::to_string(result.index) + "  ").c_str());
   ImGui::SameLine();
@@ -421,6 +438,8 @@ void PointCloud::updateObjectSpaceBounds() {
   objectSpaceLengthScale = 2 * std::sqrt(lengthScale);
 }
 
+
+void PointCloud::reservePointCapacity(size_t nPts) { points.setCapacity(nPts); }
 
 std::string PointCloud::typeName() { return structureTypeName; }
 
