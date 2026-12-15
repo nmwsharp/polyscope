@@ -367,6 +367,19 @@ TEST_F(PolyscopeTest, IntegerLabelTest) {
   polyscope::show(3);
   EXPECT_THROW(polyscope::addIntegerLabelQuantity("bad labels", positions, std::vector<int>{1, 2}), std::runtime_error);
 
+  // same-size and dynamic-size updates
+  labels->reserveCapacity(8);
+  labels->updatePositions(std::vector<glm::vec3>{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}});
+  labels->updateValues(std::vector<int>{10, 20, 30});
+  EXPECT_THROW(labels->updatePositions(std::vector<glm::vec3>(5)), std::runtime_error);
+  EXPECT_THROW(labels->updateValues(std::vector<int>(5)), std::runtime_error);
+  labels->updateData(std::vector<glm::vec3>(12, {0.5f, 0.5f, 0.5f}), std::vector<int>(12, 42));
+  EXPECT_EQ(labels->nLabels(), 12u);
+  polyscope::show(2);
+  labels->updateData(std::vector<glm::vec3>{}, std::vector<int>{});
+  EXPECT_EQ(labels->nLabels(), 0u);
+  polyscope::show(2);
+
   // index labels, which share the point positions and follow updates to them
   polyscope::PointCloud* psCloud = registerPointCloud();
   psCloud->addIndexLabels();

@@ -7,6 +7,7 @@
 #include "polyscope/render/engine.h"
 #include "polyscope/render/managed_buffer.h"
 #include "polyscope/scaled_value.h"
+#include "polyscope/standardize_data_array.h"
 
 #include <functional>
 #include <memory>
@@ -59,6 +60,9 @@ public:
   IntegerLabelQuantityBase* setLabelDepthOffset(float newVal);
   float getLabelDepthOffset();
 
+  // The number of labels
+  size_t nLabels();
+
   // The label positions, one per label (owned by the subclass, or shared)
   render::ManagedBuffer<glm::vec3>& positions;
 
@@ -88,8 +92,20 @@ public:
   IntegerLabelQuantity(std::string name, Structure& parentStructure, std::vector<glm::vec3> positions,
                        std::vector<int32_t> values);
 
-  // The number of labels
-  size_t nLabels();
+  virtual void drawDelayed() override;
+
+  // Update only positions or only values; label count must stay the same (use updateData() to change count).
+  template <class P>
+  void updatePositions(const P& newPositions);
+  template <class V>
+  void updateValues(const V& newValues);
+
+  // Update both positions and values; label count may change.
+  template <class P, class V>
+  void updateData(const P& newPositions, const V& newValues);
+
+  // (optionally) pre-allocates capacity to avoid reallocations on future updateData() calls.
+  void reserveCapacity(size_t newCapacity);
 
   // The values have one entry per label, matching positions.
   render::ManagedBuffer<glm::vec3> ownedPositions;
@@ -127,3 +143,5 @@ void buildIndexLabelsMenuItem(Structure& structure, std::string itemName, std::s
                               std::function<void()> addLabels);
 
 } // namespace polyscope
+
+#include "polyscope/integer_label_quantity.ipp"
