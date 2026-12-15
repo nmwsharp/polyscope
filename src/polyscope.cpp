@@ -469,11 +469,6 @@ namespace {
 
 float dragDistSinceLastRelease = 0.0;
 
-// State for delayed pick selection
-bool pendingPickActive = false;
-PickResult pendingPickResult;
-float pendingPickTime = 0.0f;
-
 void processInputEvents() {
   ImGuiIO& io = ImGui::GetIO();
 
@@ -598,13 +593,13 @@ void processInputEvents() {
         // picks until enough time has passed that a double click would have been registered.
 
         // Check if enough time has passed for a pending pick to be applied
-        if (pendingPickActive) {
-          float elapsedSec = ImGui::GetTime() - pendingPickTime;
+        if (state::globalContext.pendingPickActive) {
+          float elapsedSec = ImGui::GetTime() - state::globalContext.pendingPickTime;
           float pickDelaySec = ImGui::GetIO().MouseDoubleClickTime + 0.05f; // 50ms margin for safety
           if (haveSelection() || elapsedSec >= pickDelaySec) {
             // enough time has passed, apply the pending pick
-            setSelection(pendingPickResult);
-            pendingPickActive = false;
+            setSelection(state::globalContext.pendingPickResult);
+            state::globalContext.pendingPickActive = false;
           }
         }
 
@@ -615,9 +610,9 @@ void processInputEvents() {
             glm::vec2 screenCoords{io.MousePos.x, io.MousePos.y};
             PickResult pickResult = pickAtScreenCoords(screenCoords);
             // queue the pick for delayed application
-            pendingPickResult = pickResult;
-            pendingPickTime = ImGui::GetTime();
-            pendingPickActive = true;
+            state::globalContext.pendingPickResult = pickResult;
+            state::globalContext.pendingPickTime = ImGui::GetTime();
+            state::globalContext.pendingPickActive = true;
           }
         }
 
@@ -627,7 +622,7 @@ void processInputEvents() {
             resetSelection();
           }
           dragDistSinceLastRelease = 0.0;
-          pendingPickActive = false;
+          state::globalContext.pendingPickActive = false;
         }
 
         // Double-click or Ctrl-shift left-click to set new center
@@ -635,7 +630,7 @@ void processInputEvents() {
           if (dragDistSinceLastRelease < dragIgnoreThreshold) {
             glm::vec2 screenCoords{io.MousePos.x, io.MousePos.y};
             view::processSetCenter(screenCoords);
-            pendingPickActive = false; // cancel any pending pick from the first click
+            state::globalContext.pendingPickActive = false; // cancel any pending pick from the first click
           }
         }
       }
