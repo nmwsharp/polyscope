@@ -40,6 +40,10 @@ VolumeMeshVertexColorQuantity::VolumeMeshVertexColorQuantity(std::string name, V
 
 {
   parent.refreshVolumeMeshListeners(); // just in case this quantity is being drawn
+
+  colors.addDataChangedCallback([this](bool) {
+    if (sliceProgram) sliceProgram.reset();
+  });
 }
 
 void VolumeMeshVertexColorQuantity::drawSlice(polyscope::SlicePlane* sp) {

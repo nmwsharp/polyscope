@@ -348,3 +348,32 @@ TEST_F(PolyscopeTest, VolumeMeshInspectWithExtra) {
   polyscope::removeAllStructures();
   polyscope::removeLastSceneSlicePlane();
 }
+
+TEST_F(PolyscopeTest, VolumeMeshUpdates) {
+  std::vector<glm::vec3> verts;
+  std::vector<std::array<int, 8>> cells;
+  std::tie(verts, cells) = getVolumeMeshData();
+  auto psVol = polyscope::registerVolumeMesh("vol", verts, cells);
+  size_t nV = psVol->nVertices(), nC = psVol->nCells();
+  auto vsq = psVol->addVertexScalarQuantity("vs", std::vector<float>(nV, 0.f));
+  auto csq = psVol->addCellScalarQuantity("cs", std::vector<float>(nC, 0.f));
+  auto vcq = psVol->addVertexColorQuantity("vc", std::vector<glm::vec3>(nV, {0.1f, 0.2f, 0.3f}));
+  auto ccq = psVol->addCellColorQuantity("cc", std::vector<glm::vec3>(nC, {0.3f, 0.2f, 0.1f}));
+  auto vvq = psVol->addVertexVectorQuantity("vv", std::vector<glm::vec3>(nV, {0.f, 1.f, 0.f}));
+  auto cvq = psVol->addCellVectorQuantity("cv", std::vector<glm::vec3>(nC, {1.f, 0.f, 0.f}));
+  vsq->setEnabled(true);
+  polyscope::show(2);
+
+  for (auto& v : verts) v += glm::vec3{0.2f, 0.f, 0.f};
+  psVol->updateVertexPositions(verts);
+  vsq->updateData(std::vector<float>(nV, 1.f));
+  csq->updateData(std::vector<float>(nC, 1.f));
+  vcq->updateData(std::vector<glm::vec3>(nV, {0.8f, 0.1f, 0.2f}));
+  ccq->updateData(std::vector<glm::vec3>(nC, {0.2f, 0.8f, 0.1f}));
+  vvq->updateData(std::vector<glm::vec3>(nV, {1.f, 0.f, 0.f}));
+  cvq->updateData(std::vector<glm::vec3>(nC, {0.f, 0.f, 1.f}));
+  polyscope::show(2);
+
+  EXPECT_THROW(psVol->updateVertexPositions(std::vector<glm::vec3>(nV + 1)), std::runtime_error);
+  polyscope::removeAllStructures();
+}

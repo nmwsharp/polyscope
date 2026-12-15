@@ -106,6 +106,10 @@ public:
   // clang-format on
 
   // === Mutate
+
+  // Update vertex positions; vertex count must stay the same.
+  // There is no way to update the counts/connectivity of an existing VolumeMesh; you have to register a new mesh
+  // (which is still decently efficient to do for most use-cases).
   template <class V>
   void updateVertexPositions(const V& newPositions);
 

@@ -21,6 +21,7 @@ public:
   virtual void buildCustomUI() override;
   virtual std::string niceName() override;
   virtual void refresh() override;
+  virtual void resetSliceProgram() override { sliceProgram.reset(); }
 
 protected:
   const std::string definedOn;

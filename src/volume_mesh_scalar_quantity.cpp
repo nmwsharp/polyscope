@@ -68,6 +68,11 @@ VolumeMeshVertexScalarQuantity::VolumeMeshVertexScalarQuantity(std::string name,
 
 {
   parent.refreshVolumeMeshListeners(); // just in case this quantity is being drawn
+
+  values.addDataChangedCallback([this](bool) {
+    if (isDrawingLevelSet) levelSetProgram.reset();
+    if (sliceProgram) sliceProgram.reset();
+  });
 }
 void VolumeMeshVertexScalarQuantity::fillLevelSetData(render::ShaderProgram& p) {
 
