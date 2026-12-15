@@ -35,7 +35,7 @@ class PointCloudVectorQuantity;
 
 
 struct PointCloudPickResult {
-  int64_t index = -1;
+  int64_t index;
 };
 
 class PointCloud : public Structure {

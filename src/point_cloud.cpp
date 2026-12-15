@@ -262,7 +262,9 @@ PointCloudPickResult PointCloud::interpretPickResult(const PickResult& rawResult
   PointCloudPickResult result;
 
   if (rawResult.localIndex < nPoints()) {
-    result.index = static_cast<int64_t>(rawResult.localIndex);
+    result.index = rawResult.localIndex;
+  } else {
+    exception("Bad pick index in point cloud");
   }
 
   return result;
@@ -312,10 +314,6 @@ PointCloudScalarQuantity& PointCloud::resolvePointRadiusQuantity() {
 
 void PointCloud::buildPickUI(const PickResult& rawResult) {
   PointCloudPickResult result = interpretPickResult(rawResult);
-  if (result.index < 0) {
-    resetSelectionIfStructure(this);
-    return;
-  }
 
   ImGui::TextUnformatted(("point #" + std::to_string(result.index) + "  ").c_str());
   ImGui::SameLine();

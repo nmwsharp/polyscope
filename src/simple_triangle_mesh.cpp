@@ -396,8 +396,7 @@ SimpleTriangleMeshPickResult SimpleTriangleMesh::interpretPickResult(const PickR
 
   size_t localInd = rawResult.localIndex;
   if (localInd >= nFaces()) {
-    // Shouldn't happen, but guard against stale pick data
-    return result;
+    exception("Bad pick index in simple triangle mesh");
   }
 
   // Recover the 3 vertex positions of the clicked face
@@ -475,11 +474,6 @@ SimpleTriangleMeshPickResult SimpleTriangleMesh::interpretPickResult(const PickR
 
 void SimpleTriangleMesh::buildPickUI(const PickResult& rawResult) {
   SimpleTriangleMeshPickResult result = interpretPickResult(rawResult);
-
-  if (result.index < 0) {
-    resetSelectionIfStructure(this);
-    return;
-  }
 
   if (result.elementType == MeshElement::VERTEX) {
     ImGui::TextUnformatted(("Vertex #" + std::to_string(result.index)).c_str());

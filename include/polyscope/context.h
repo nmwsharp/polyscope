@@ -116,6 +116,9 @@ struct Context {
 
   PickResult currSelectionPickResult;
   bool haveSelectionVal = false;
+  PickResult pendingPickResult;
+  bool pendingPickActive = false;
+  float pendingPickTime = 0.0f;
   uint64_t nextPickBufferInd = 1;
   std::unordered_map<Structure*, std::tuple<uint64_t, uint64_t>> structureRanges;
   std::unordered_map<Quantity*, std::tuple<uint64_t, uint64_t>> quantityRanges;

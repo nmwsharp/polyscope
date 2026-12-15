@@ -107,13 +107,20 @@ static PickResult pickAtActiveViewportBufferInds(glm::ivec2 bufferInds) {
 void resetSelection() {
   state::globalContext.haveSelectionVal = false;
   state::globalContext.currSelectionPickResult = PickResult();
+  state::globalContext.pendingPickActive = false;
+  state::globalContext.pendingPickResult = PickResult();
 }
 
 bool haveSelection() { return state::globalContext.haveSelectionVal; }
 
 void resetSelectionIfStructure(Structure* s) {
   if (state::globalContext.haveSelectionVal && state::globalContext.currSelectionPickResult.structure == s) {
-    resetSelection();
+    state::globalContext.haveSelectionVal = false;
+    state::globalContext.currSelectionPickResult = PickResult();
+  }
+  if (state::globalContext.pendingPickActive && state::globalContext.pendingPickResult.structure == s) {
+    state::globalContext.pendingPickActive = false;
+    state::globalContext.pendingPickResult = PickResult();
   }
 }
 
