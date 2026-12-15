@@ -169,14 +169,24 @@ CurveNetwork* registerCurveNetworkLoop2D(std::string name, const P& nodes) {
 
 template <class V>
 void CurveNetwork::updateNodePositions(const V& newPositions) {
-  validateSize(newPositions, nNodes(), "newPositions");
+  size_t newSize = adaptorF_size(newPositions);
+  if (newSize != nNodes()) {
+    exception("CurveNetwork [" + name + "] updateNodePositions() size mismatch: expected " + std::to_string(nNodes()) +
+              " nodes, got " + std::to_string(newSize) +
+              ". Use updateCurveNetwork() if you want to change the number of nodes or edges.");
+  }
   nodePositions.setDataHost(standardizeVectorArray<glm::vec3, 3>(newPositions));
 }
 
 
 template <class V>
 void CurveNetwork::updateNodePositions2D(const V& newPositions2D) {
-  validateSize(newPositions2D, nNodes(), "newPositions2D");
+  size_t newSize = adaptorF_size(newPositions2D);
+  if (newSize != nNodes()) {
+    exception("CurveNetwork [" + name + "] updateNodePositions2D() size mismatch: expected " +
+              std::to_string(nNodes()) + " nodes, got " + std::to_string(newSize) +
+              ". Use updateCurveNetwork2D() if you want to change the number of nodes or edges.");
+  }
   std::vector<glm::vec3> positions3D = standardizeVectorArray<glm::vec3, 2>(newPositions2D);
   for (glm::vec3& v : positions3D) {
     v.z = 0.;
@@ -184,6 +194,26 @@ void CurveNetwork::updateNodePositions2D(const V& newPositions2D) {
 
   // Call the main version
   updateNodePositions(positions3D);
+}
+
+template <class P, class E>
+void CurveNetwork::updateCurveNetwork(const P& newNodes, const E& newEdges) {
+  auto nodesStd = standardizeVectorArray<glm::vec3, 3>(newNodes);
+  auto edgesStd = standardizeVectorArray<std::array<size_t, 2>, 2>(newEdges);
+
+  nodePositions.resize(nodesStd.size()); // amortized doubling handled by ManagedBuffer
+  nodePositions.setDataHost(nodesStd);
+
+  updateEdgesHost(edgesStd);
+}
+
+template <class P, class E>
+void CurveNetwork::updateCurveNetwork2D(const P& newNodes2D, const E& newEdges) {
+  std::vector<glm::vec3> nodes3D = standardizeVectorArray<glm::vec3, 2>(newNodes2D);
+  for (glm::vec3& v : nodes3D) {
+    v.z = 0.;
+  }
+  updateCurveNetwork(nodes3D, newEdges);
 }
 
 // Shorthand to get a curve network from polyscope

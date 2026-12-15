@@ -227,3 +227,49 @@ TEST_F(PolyscopeTest, CurveNetworkFaceVector) {
   polyscope::show(3);
   polyscope::removeAllStructures();
 }
+
+TEST_F(PolyscopeTest, CurveNetworkDynamicResize) {
+  std::vector<glm::vec3> nodes0 = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
+  std::vector<std::array<size_t, 2>> edges0 = {{0, 1}, {1, 2}, {2, 3}};
+  auto psCurve = polyscope::registerCurveNetwork("dynamic_cn", nodes0, edges0);
+  psCurve->reserveCurveNetworkCapacity(16, 16);
+  auto nsq = psCurve->addNodeScalarQuantity("ns", std::vector<float>(4, 1.f));
+  auto esq = psCurve->addEdgeScalarQuantity("es", std::vector<float>(3, 1.f));
+  auto ncq = psCurve->addNodeColorQuantity("nc", std::vector<glm::vec3>(4, {0.2f, 0.4f, 0.6f}));
+  auto ecq = psCurve->addEdgeColorQuantity("ec", std::vector<glm::vec3>(3, {0.6f, 0.2f, 0.4f}));
+  auto nvq = psCurve->addNodeVectorQuantity("nv", std::vector<glm::vec3>(4, {0, 1, 0}));
+  auto evq = psCurve->addEdgeVectorQuantity("ev", std::vector<glm::vec3>(3, {1, 0, 0}));
+  nsq->setEnabled(true);
+  polyscope::show(2);
+
+  // updateNodePositions rejects size change; updateCurveNetwork grows past capacity
+  std::vector<glm::vec3> nodes1(20, {0.5f, 0.5f, 0.5f});
+  std::vector<std::array<size_t, 2>> edges1;
+  for (size_t i = 0; i + 1 < nodes1.size(); i++) edges1.push_back({i, i + 1});
+  EXPECT_THROW(psCurve->updateNodePositions(nodes1), std::runtime_error);
+  psCurve->updateCurveNetwork(nodes1, edges1);
+  EXPECT_EQ(psCurve->nNodes(), 20u);
+  EXPECT_EQ(psCurve->nEdges(), 19u);
+  EXPECT_THROW(polyscope::show(1), std::runtime_error); // stale quantity sizes
+
+  nsq->updateData(std::vector<float>(20, 2.f));
+  esq->updateData(std::vector<float>(19, 2.f));
+  ncq->updateData(std::vector<glm::vec3>(20, {0.8f, 0.1f, 0.2f}));
+  ecq->updateData(std::vector<glm::vec3>(19, {0.1f, 0.8f, 0.2f}));
+  nvq->updateData(std::vector<glm::vec3>(20, {1, 0, 0}));
+  evq->updateData(std::vector<glm::vec3>(19, {0, 0, 1}));
+  polyscope::show(2);
+  polyscope::pickAtBufferInds(glm::ivec2(50, 50));
+
+  // Shrink to empty
+  psCurve->updateCurveNetwork(std::vector<glm::vec3>{}, std::vector<std::array<size_t, 2>>{});
+  nsq->updateData(std::vector<float>{});
+  esq->updateData(std::vector<float>{});
+  ncq->updateData(std::vector<glm::vec3>{});
+  ecq->updateData(std::vector<glm::vec3>{});
+  nvq->updateData(std::vector<glm::vec3>{});
+  evq->updateData(std::vector<glm::vec3>{});
+  polyscope::show(2);
+
+  polyscope::removeAllStructures();
+}

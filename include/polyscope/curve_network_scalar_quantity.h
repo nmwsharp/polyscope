@@ -18,6 +18,7 @@ public:
   virtual void buildCustomUI() override;
   virtual std::string niceName() override;
   virtual void refresh() override;
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 
 protected:
   // UI internals
@@ -57,6 +58,7 @@ public:
   CurveNetworkEdgeScalarQuantity(std::string name, const std::vector<float>& values_, CurveNetwork& network_,
                                  DataType dataType_ = DataType::STANDARD);
 
+  virtual void draw() override;
   virtual void createProgram() override;
 
   void buildEdgeInfoGUI(size_t edgeInd) override;

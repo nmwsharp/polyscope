@@ -20,6 +20,7 @@ public:
   virtual std::string niceName() override;
 
   virtual void refresh() override;
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 
 protected:
   // UI internals
@@ -57,6 +58,7 @@ class CurveNetworkEdgeColorQuantity : public CurveNetworkColorQuantity {
 public:
   CurveNetworkEdgeColorQuantity(std::string name, std::vector<glm::vec3> values_, CurveNetwork& network_);
 
+  virtual void draw() override;
   virtual void createProgram() override;
 
   void buildEdgeInfoGUI(size_t eInd) override;

@@ -128,10 +128,23 @@ public:
   std::vector<std::string> addCurveNetworkEdgeRules(std::vector<std::string> initRules);
 
   // === Mutate
+  // Update only node positions; node count must stay the same (use updateCurveNetwork() / updateCurveNetwork2D()
+  // to change node or edge counts).
   template <class V>
   void updateNodePositions(const V& newPositions);
   template <class V>
   void updateNodePositions2D(const V& newPositions);
+
+  // Update both nodes and edges; node/edge counts may change.
+  // Note: there are currently no line/loop/segments convenience helpers for updates, you must pass explicit Ex2 edge
+  // indices
+  template <class P, class E>
+  void updateCurveNetwork(const P& newNodes, const E& newEdges);
+  template <class P, class E>
+  void updateCurveNetwork2D(const P& newNodes2D, const E& newEdges);
+
+  // (optionally) pre-allocates capacity to avoid reallocations on future updateCurveNetwork() calls.
+  void reserveCurveNetworkCapacity(size_t nNodes, size_t nEdges);
 
   // get data related to picking/selection
   CurveNetworkPickResult interpretPickResult(const PickResult& result);
@@ -192,6 +205,13 @@ private:
   // Do setup work related to drawing, including allocating openGL data
   void prepare();
   void preparePick();
+  void setPickUniforms();
+  void checkAllQuantitySizesMatch();
+  void updateEdgesHost(const std::vector<std::array<size_t, 2>>& edges);
+
+  // == Picking related things
+  size_t pickStart = 0;
+  size_t pickRangeSize = 0;
 
   float computeNodeRadiusMultiplierUniform();
   float computeEdgeRadiusMultiplierUniform();

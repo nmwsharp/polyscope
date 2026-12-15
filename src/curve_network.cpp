@@ -34,23 +34,34 @@ CurveNetwork::CurveNetwork(std::string name, std::vector<glm::vec3> nodes_, std:
       material(uniquePrefix() + "#material", "clay")
 // clang-format on
 {
+  nodePositions.setAllowResize(true);
+  edgeTailInds.setAllowResize(true);
+  edgeTipInds.setAllowResize(true);
+  auto onSizeChanged = [this](bool sizeChanged) {
+    if (sizeChanged) resetSelectionIfStructure(this);
+  };
+  nodePositions.addDataChangedCallback(onSizeChanged);
+  edgeTailInds.addDataChangedCallback(onSizeChanged);
+  edgeTipInds.addDataChangedCallback(onSizeChanged);
+
   nodePositions.checkInvalidValues();
 
-  // Copy interleaved data in to tip and tails buffers below
-  edgeTailInds.resize(edges_.size());
-  edgeTipInds.resize(edges_.size());
+  updateEdgesHost(edges_);
 
-  // Compute node degrees; some quantities want them for visualizations
-  nodeDegrees = std::vector<size_t>(nNodes(), 0);
+  updateObjectSpaceBounds();
+}
 
+void CurveNetwork::updateEdgesHost(const std::vector<std::array<size_t, 2>>& edges_) {
+  size_t nE = edges_.size();
   size_t maxInd = nodePositions.size();
-  for (size_t iE = 0; iE < edges_.size(); iE++) {
-    auto edge = edges_[iE];
-    size_t nA = std::get<0>(edge);
-    size_t nB = std::get<1>(edge);
 
-    edgeTailInds.setHostValue(iE, nA);
-    edgeTipInds.setHostValue(iE, nB);
+  std::vector<uint32_t> tails(nE);
+  std::vector<uint32_t> tips(nE);
+  nodeDegrees.assign(maxInd, 0);
+
+  for (size_t iE = 0; iE < nE; iE++) {
+    size_t nA = std::get<0>(edges_[iE]);
+    size_t nB = std::get<1>(edges_[iE]);
 
     // Make sure there are no out of bounds indices
     if (nA >= maxInd || nB >= maxInd) {
@@ -59,15 +70,32 @@ CurveNetwork::CurveNetwork(std::string name, std::vector<glm::vec3> nodes_, std:
                 " nodes.");
     }
 
-    // Increment degree
+    tails[iE] = static_cast<uint32_t>(nA);
+    tips[iE] = static_cast<uint32_t>(nB);
     nodeDegrees[nA]++;
     nodeDegrees[nB]++;
   }
 
-  edgeTailInds.markHostBufferUpdated();
-  edgeTipInds.markHostBufferUpdated();
+  edgeTailInds.resize(nE);
+  edgeTailInds.setDataHost(tails);
+  edgeTipInds.resize(nE);
+  edgeTipInds.setDataHost(tips);
+}
 
-  updateObjectSpaceBounds();
+void CurveNetwork::reserveCurveNetworkCapacity(size_t nNodesCap, size_t nEdgesCap) {
+  nodePositions.setCapacity(nNodesCap);
+  edgeTailInds.setCapacity(nEdgesCap);
+  edgeTipInds.setCapacity(nEdgesCap);
+}
+
+void CurveNetwork::checkAllQuantitySizesMatch() {
+  if (edgeTailInds.size() != edgeTipInds.size()) {
+    exception("CurveNetwork [" + name + "] edgeTailInds (" + std::to_string(edgeTailInds.size()) +
+              ") and edgeTipInds (" + std::to_string(edgeTipInds.size()) + ") have mismatched sizes");
+  }
+  for (auto& x : quantities) {
+    static_cast<CurveNetworkQuantity*>(x.second.get())->checkQuantitySizeMatchesParentStructure();
+  }
 }
 
 float CurveNetwork::computeNodeRadiusMultiplierUniform() {
@@ -116,6 +144,12 @@ float CurveNetwork::computeEdgeRadiusMultiplierUniform() {
 
 // Helper to set uniforms
 void CurveNetwork::setCurveNetworkNodeUniforms(render::ShaderProgram& p) {
+  if (nodeRadiusQuantityName == "" && edgeRadiusQuantityName != "") {
+    CurveNetworkEdgeScalarQuantity& edgeRadQ = resolveEdgeRadiusQuantity();
+    if (edgeRadQ.nodeAverageValues.size() != nNodes()) {
+      edgeRadQ.nodeAverageValues.recomputeIfPopulated();
+    }
+  }
   glm::mat4 P = view::getCameraPerspectiveMatrix();
   glm::mat4 Pinv = glm::inverse(P);
   p.setUniform("u_invProjMatrix", glm::value_ptr(Pinv));
@@ -137,6 +171,8 @@ void CurveNetwork::draw() {
   if (!isEnabled()) {
     return;
   }
+
+  checkAllQuantitySizesMatch();
 
   // If there is no dominant quantity, then this class is responsible for drawing points
   if (dominantQuantity == nullptr) {
@@ -191,10 +227,10 @@ void CurveNetwork::drawPick() {
     return;
   }
 
-  // Ensure we have prepared buffers
-  if (edgePickProgram == nullptr || nodePickProgram == nullptr) {
-    preparePick();
-  }
+  checkAllQuantitySizesMatch();
+
+  // Ensure we have prepared buffers and a sufficiently large pick range
+  preparePick();
 
   // Set uniforms
   setStructureUniforms(*edgePickProgram);
@@ -202,6 +238,7 @@ void CurveNetwork::drawPick() {
 
   setCurveNetworkEdgeUniforms(*edgePickProgram);
   setCurveNetworkNodeUniforms(*nodePickProgram);
+  setPickUniforms();
 
   edgePickProgram->draw();
   nodePickProgram->draw();
@@ -293,65 +330,43 @@ void CurveNetwork::prepare() {
 }
 
 void CurveNetwork::preparePick() {
-  edgeTailInds.ensureHostBufferPopulated();
-  edgeTipInds.ensureHostBufferPopulated();
-
   // Pick index layout (local indices):
   //   |     --- nodes ---     |      --- edges ---      |
   //   ^                       ^
   //   0                    nNodes()
 
-  // Request pick indices
-  size_t totalPickElements = nNodes() + nEdges();
-  size_t pickStart = pick::requestPickBufferRange(this, totalPickElements);
-
-  { // Set up node picking program
+  if (!nodePickProgram) {
     nodePickProgram =
-        render::engine->requestShader("RAYCAST_SPHERE", addCurveNetworkNodeRules({"SPHERE_PROPAGATE_COLOR"}),
+        render::engine->requestShader("RAYCAST_SPHERE", addCurveNetworkNodeRules({"SPHERE_PROPAGATE_PICK"}),
                                       render::ShaderReplacementDefaults::Pick);
-
-    // Fill color buffer with packed point indices
-    std::vector<glm::vec3> pickColors;
-    pickColors.reserve(nNodes());
-    for (size_t i = pickStart; i < pickStart + nNodes(); i++) {
-      glm::vec3 val = pick::indToVec(i);
-      pickColors.push_back(pick::indToVec(i));
-    }
-
-    // Store data in buffers
-    nodePickProgram->setAttribute("a_color", pickColors);
-
     fillNodeGeometryBuffers(*nodePickProgram);
   }
 
-  { // Set up edge picking program
+  if (!edgePickProgram) {
     edgePickProgram =
         render::engine->requestShader("RAYCAST_CYLINDER", addCurveNetworkEdgeRules({"CYLINDER_PROPAGATE_PICK"}),
                                       render::ShaderReplacementDefaults::Pick);
-
-    // Fill color buffer with packed node/edge indices
-    std::vector<glm::vec3> edgePickTail(nEdges());
-    std::vector<glm::vec3> edgePickTip(nEdges());
-    std::vector<glm::vec3> edgePickEdge(nEdges());
-
-    // Fill posiiton and pick index buffers
-    for (size_t iE = 0; iE < nEdges(); iE++) {
-      size_t eTail = edgeTailInds.getHostValue(iE);
-      size_t eTip = edgeTipInds.getHostValue(iE);
-
-      glm::vec3 colorValTail = pick::indToVec(pickStart + eTail);
-      glm::vec3 colorValTip = pick::indToVec(pickStart + eTip);
-      glm::vec3 colorValEdge = pick::indToVec(pickStart + nNodes() + iE);
-      edgePickTail[iE] = colorValTail;
-      edgePickTip[iE] = colorValTip;
-      edgePickEdge[iE] = colorValEdge;
-    }
-    edgePickProgram->setAttribute("a_color_tail", edgePickTail);
-    edgePickProgram->setAttribute("a_color_tip", edgePickTip);
-    edgePickProgram->setAttribute("a_color_edge", edgePickEdge);
-
+    edgePickProgram->setAttribute("a_tailInd", edgeTailInds);
+    edgePickProgram->setAttribute("a_tipInd", edgeTipInds);
     fillEdgeGeometryBuffers(*edgePickProgram);
   }
+
+  // Ensure pick index range covers all nodes and edges (allocate for capacity to avoid frequent reallocs)
+  size_t totalPickElements = nNodes() + nEdges();
+  if (totalPickElements > pickRangeSize) {
+    pickRangeSize = nodePositions.capacity() + edgeTailInds.capacity();
+    pickStart = pick::requestPickBufferRange(this, pickRangeSize);
+  }
+}
+
+void CurveNetwork::setPickUniforms() {
+  uint32_t low = static_cast<uint32_t>(pickStart & 0xFFFFFFFFull);
+  uint32_t high = static_cast<uint32_t>(pickStart >> 32);
+  nodePickProgram->setUniform("u_pickStartLow", low);
+  nodePickProgram->setUniform("u_pickStartHigh", high);
+  edgePickProgram->setUniform("u_pickStartLow", low);
+  edgePickProgram->setUniform("u_pickStartHigh", high);
+  edgePickProgram->setUniform("u_nNodes", static_cast<uint32_t>(nNodes()));
 }
 
 void CurveNetwork::fillNodeGeometryBuffers(render::ShaderProgram& program) {
@@ -392,11 +407,14 @@ void CurveNetwork::fillEdgeGeometryBuffers(render::ShaderProgram& program) {
 }
 
 void CurveNetwork::computeEdgeCenters() {
-  std::shared_ptr<render::AttributeBuffer> posBuf = nodePositions.getRenderAttributeBuffer();
-  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBuffer();
-  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBuffer();
-  std::shared_ptr<render::AttributeBuffer> dstBuf = edgeCenters.getRenderAttributeBufferForOverwrite(nEdges());
-  render::engine->averageIndexedPairsVec3(posBuf, tailBuf, tipBuf, dstBuf, nEdges());
+  size_t nE = nEdges();
+  std::shared_ptr<render::AttributeBuffer> dstBuf = edgeCenters.getRenderAttributeBufferForOverwrite(nE);
+  if (nE > 0) {
+    std::shared_ptr<render::AttributeBuffer> posBuf = nodePositions.getRenderAttributeBuffer();
+    std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBuffer();
+    std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBuffer();
+    render::engine->averageIndexedPairsVec3(posBuf, tailBuf, tipBuf, dstBuf, nE);
+  }
   edgeCenters.markDeviceBufferUpdated();
 }
 
