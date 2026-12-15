@@ -417,60 +417,65 @@ const ShaderReplacementRule CYLINDER_CULLPOS_FROM_MID (
     /* textures */ {}
 );
 
-// data for picking
+// Encodes tail/edge/tip pick colors procedurally from edge node indices + gl_PrimitiveIDIn + pickStart.
+// Delegates encoding to pickIndexToColor() in common.cpp (see there for the bit layout).
 const ShaderReplacementRule CYLINDER_PROPAGATE_PICK (
     /* rule name */ "CYLINDER_PROPAGATE_PICK",
     { /* replacement sources */
       {"VERT_DECLARATIONS", R"(
-          in vec3 a_color_tail;
-          in vec3 a_color_tip;
-          in vec3 a_color_edge;
-          out vec3 a_colorTailToGeom;
-          out vec3 a_colorTipToGeom;
-          out vec3 a_colorEdgeToGeom;
+          in uint a_tailInd;
+          in uint a_tipInd;
+          flat out uint a_tailIndToGeom;
+          flat out uint a_tipIndToGeom;
         )"},
       {"VERT_ASSIGNMENTS", R"(
-          a_colorTailToGeom = a_color_tail;
-          a_colorTipToGeom = a_color_tip;
-          a_colorEdgeToGeom = a_color_edge;
+          a_tailIndToGeom = a_tailInd;
+          a_tipIndToGeom = a_tipInd;
         )"},
       {"GEOM_DECLARATIONS", R"(
-          in vec3 a_colorTailToGeom[];
-          in vec3 a_colorTipToGeom[];
-          in vec3 a_colorEdgeToGeom[];
-          flat out vec3 a_colorTailToFrag;
-          flat out vec3 a_colorTipToFrag;
-          flat out vec3 a_colorEdgeToFrag;
+          flat in uint a_tailIndToGeom[];
+          flat in uint a_tipIndToGeom[];
+          flat out uint a_tailIndToFrag;
+          flat out uint a_tipIndToFrag;
+          flat out uint a_edgePrimIDToFrag;
         )"},
       {"GEOM_PER_EMIT", R"(
-          a_colorTailToFrag = a_colorTailToGeom[0]; 
-          a_colorTipToFrag = a_colorTipToGeom[0]; 
-          a_colorEdgeToFrag = a_colorEdgeToGeom[0]; 
+          a_tailIndToFrag = a_tailIndToGeom[0];
+          a_tipIndToFrag = a_tipIndToGeom[0];
+          a_edgePrimIDToFrag = uint(gl_PrimitiveIDIn);
         )"},
       {"FRAG_DECLARATIONS", R"(
-          flat in vec3 a_colorTailToFrag;
-          flat in vec3 a_colorTipToFrag;
-          flat in vec3 a_colorEdgeToFrag;
+          flat in uint a_tailIndToFrag;
+          flat in uint a_tipIndToFrag;
+          flat in uint a_edgePrimIDToFrag;
+          uniform uint u_pickStartLow;   // lower 32 bits of the global pick index for node 0
+          uniform uint u_pickStartHigh;  // upper 32 bits of the global pick index for node 0
+          uniform uint u_nNodes;         // edge local indices start at u_nNodes
+          vec3 pickIndexToColor(uint pickStartLow, uint pickStartHigh, uint primID); // defined in common.cpp
           float length2(vec3 x);
         )"},
       {"GENERATE_SHADE_VALUE", R"(
           float tEdge = dot(pHit - tailView, tipView - tailView) / length2(tipView - tailView);
           float endWidth = 0.2;
-          vec3 shadeColor;
+          uint pickLocalID;
           if(tEdge < endWidth) {
-            shadeColor = a_colorTailToFrag;
+            pickLocalID = a_tailIndToFrag;
           } else if (tEdge < (1.0f - endWidth)) {
-            shadeColor = a_colorEdgeToFrag;
+            pickLocalID = u_nNodes + a_edgePrimIDToFrag;
           } else {
-            shadeColor = a_colorTipToFrag;
+            pickLocalID = a_tipIndToFrag;
           }
+          vec3 shadeColor = pickIndexToColor(u_pickStartLow, u_pickStartHigh, pickLocalID);
         )"},
     },
-    /* uniforms */ {},
+    /* uniforms */ {
+      {"u_pickStartLow",  RenderDataType::UInt},
+      {"u_pickStartHigh", RenderDataType::UInt},
+      {"u_nNodes",        RenderDataType::UInt},
+    },
     /* attributes */ {
-      {"a_color_tail", RenderDataType::Vector3Float},
-      {"a_color_tip", RenderDataType::Vector3Float},
-      {"a_color_edge", RenderDataType::Vector3Float},
+      {"a_tailInd", RenderDataType::UInt},
+      {"a_tipInd", RenderDataType::UInt},
     },
     /* textures */ {}
 );

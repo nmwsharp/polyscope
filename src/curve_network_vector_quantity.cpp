@@ -25,8 +25,15 @@ CurveNetworkNodeVectorQuantity::CurveNetworkNodeVectorQuantity(std::string name,
                                                                CurveNetwork& network_, VectorType vectorType_)
 
     : CurveNetworkVectorQuantity(name, network_),
-      VectorQuantity<CurveNetworkNodeVectorQuantity>(*this, vectors_, parent.nodePositions, vectorType_) {
+      VectorQuantity<CurveNetworkNodeVectorQuantity>(*this, vectors_, parent.nodePositions, vectorType_, true) {
   refresh();
+}
+
+void CurveNetworkNodeVectorQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (vectors.size() != parent.nNodes()) {
+    exception("CurveNetwork node vector quantity '" + name + "' has " + std::to_string(vectors.size()) +
+              " values but parent curve network has " + std::to_string(parent.nNodes()) + " nodes");
+  }
 }
 
 void CurveNetworkNodeVectorQuantity::refresh() {
@@ -66,8 +73,15 @@ std::string CurveNetworkNodeVectorQuantity::niceName() { return name + " (node v
 CurveNetworkEdgeVectorQuantity::CurveNetworkEdgeVectorQuantity(std::string name, std::vector<glm::vec3> vectors_,
                                                                CurveNetwork& network_, VectorType vectorType_)
     : CurveNetworkVectorQuantity(name, network_),
-      VectorQuantity<CurveNetworkEdgeVectorQuantity>(*this, vectors_, parent.edgeCenters, vectorType_) {
+      VectorQuantity<CurveNetworkEdgeVectorQuantity>(*this, vectors_, parent.edgeCenters, vectorType_, true) {
   refresh();
+}
+
+void CurveNetworkEdgeVectorQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (vectors.size() != parent.nEdges()) {
+    exception("CurveNetwork edge vector quantity '" + name + "' has " + std::to_string(vectors.size()) +
+              " values but parent curve network has " + std::to_string(parent.nEdges()) + " edges");
+  }
 }
 
 void CurveNetworkEdgeVectorQuantity::refresh() {

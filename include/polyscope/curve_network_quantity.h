@@ -19,6 +19,9 @@ public:
   // Build GUI info an element
   virtual void buildNodeInfoGUI(size_t vInd);
   virtual void buildEdgeInfoGUI(size_t fInd);
+
+  // Throws if this quantity's data size doesn't match the parent curve network's current node/edge count.
+  virtual void checkQuantitySizeMatchesParentStructure() {}
 };
 
 

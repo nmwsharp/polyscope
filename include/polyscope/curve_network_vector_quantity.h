@@ -36,6 +36,7 @@ public:
   virtual std::string niceName() override;
   virtual void refresh() override;
   virtual void buildNodeInfoGUI(size_t vInd) override;
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 };
 
 
@@ -52,6 +53,7 @@ public:
   virtual std::string niceName() override;
   virtual void refresh() override;
   virtual void buildEdgeInfoGUI(size_t vInd) override;
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 };
 
 

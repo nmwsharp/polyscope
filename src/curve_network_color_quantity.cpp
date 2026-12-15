@@ -10,7 +10,15 @@ namespace polyscope {
 
 CurveNetworkColorQuantity::CurveNetworkColorQuantity(std::string name, CurveNetwork& network_, std::string definedOn_,
                                                      const std::vector<glm::vec3>& colorValues_)
-    : CurveNetworkQuantity(name, network_, true), ColorQuantity(*this, colorValues_), definedOn(definedOn_) {}
+    : CurveNetworkQuantity(name, network_, true), ColorQuantity(*this, colorValues_, true), definedOn(definedOn_) {}
+
+void CurveNetworkColorQuantity::checkQuantitySizeMatchesParentStructure() {
+  size_t expected = (definedOn == "node") ? parent.nNodes() : parent.nEdges();
+  if (colors.size() != expected) {
+    exception("CurveNetwork color quantity '" + name + "' has " + std::to_string(colors.size()) +
+              " values but parent curve network has " + std::to_string(expected) + " " + definedOn + "s");
+  }
+}
 
 void CurveNetworkColorQuantity::draw() {
   if (!isEnabled()) return;
@@ -116,6 +124,19 @@ CurveNetworkEdgeColorQuantity::CurveNetworkEdgeColorQuantity(std::string name, s
                         std::bind(&CurveNetworkEdgeColorQuantity::updateNodeAverageColors, this),
                         {&colors, &parent.edgeTailInds, &parent.edgeTipInds}) {}
 
+void CurveNetworkEdgeColorQuantity::draw() {
+  if (!isEnabled()) return;
+
+  // Connectivity changes are mostly tracked via edgeTailInds/edgeTipInds dependencies; this handles the unlikely case
+  // where nodePositions changes size alone without modifying edges; this essentially just sets the default value for
+  // the new unused nodes which must now exist.
+  if (nodeAverageColors.size() != parent.nNodes()) {
+    nodeAverageColors.recomputeIfPopulated();
+  }
+
+  CurveNetworkColorQuantity::draw();
+}
+
 void CurveNetworkEdgeColorQuantity::createProgram() {
 
   // clang-format off
@@ -155,27 +176,42 @@ void CurveNetworkEdgeColorQuantity::createProgram() {
   render::engine->setMaterial(*edgeProgram, parent.getMaterial());
 }
 
+// NOTE: Computed on CPU (scatter from edges to nodes), so updating edge colors on-device incurs a host readback
+// to recompute these averaged node colors.
 void CurveNetworkEdgeColorQuantity::updateNodeAverageColors() {
   parent.edgeTailInds.ensureHostBufferPopulated();
   parent.edgeTipInds.ensureHostBufferPopulated();
   colors.ensureHostBufferPopulated();
-  nodeAverageColors.resize(parent.nNodes());
+  size_t nN = parent.nNodes();
+  size_t nE = parent.nEdges();
+  nodeAverageColors.resize(nN);
+  std::vector<size_t> degrees(nN, 0);
 
   // initialize to zero before accumulation
-  for (size_t iN = 0; iN < parent.nNodes(); iN++) nodeAverageColors.setHostValue(iN, glm::vec3{0., 0., 0.});
+  for (size_t iN = 0; iN < nN; iN++) nodeAverageColors.setHostValue(iN, glm::vec3{0., 0., 0.});
 
-  for (size_t iE = 0; iE < parent.nEdges(); iE++) {
+  for (size_t iE = 0; iE < nE; iE++) {
     size_t eTail = parent.edgeTailInds.getHostValue(iE);
     size_t eTip = parent.edgeTipInds.getHostValue(iE);
+    glm::vec3 c = colors.getHostValue(iE);
 
-    nodeAverageColors.setHostValue(eTail, nodeAverageColors.getHostValue(eTail) + colors.getHostValue(iE));
-    nodeAverageColors.setHostValue(eTip, nodeAverageColors.getHostValue(eTip) + colors.getHostValue(iE));
+    if (eTail >= nN || eTip >= nN) {
+      exception("CurveNetwork [" + parent.name + "] edge " + std::to_string(iE) + " has out-of-bounds node indices { " +
+                std::to_string(eTail) + " , " + std::to_string(eTip) + " } for " + std::to_string(nN) + " nodes");
+    }
+
+    nodeAverageColors.setHostValue(eTail, nodeAverageColors.getHostValue(eTail) + c);
+    degrees[eTail]++;
+
+    nodeAverageColors.setHostValue(eTip, nodeAverageColors.getHostValue(eTip) + c);
+    degrees[eTip]++;
   }
 
-  for (size_t iN = 0; iN < parent.nNodes(); iN++) {
-    nodeAverageColors.setHostValue(iN, nodeAverageColors.getHostValue(iN) / (float)parent.nodeDegrees[iN]);
-    if (parent.nodeDegrees[iN] == 0) {
+  for (size_t iN = 0; iN < nN; iN++) {
+    if (degrees[iN] == 0) {
       nodeAverageColors.setHostValue(iN, glm::vec3{0., 0., 0.});
+    } else {
+      nodeAverageColors.setHostValue(iN, nodeAverageColors.getHostValue(iN) / static_cast<float>(degrees[iN]));
     }
   }
 
