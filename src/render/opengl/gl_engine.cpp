@@ -3124,6 +3124,7 @@ void GLEngine::populateDefaultShadersAndRules() {
   registerShaderProgram("COMPUTE_POLYGON_NORMALS_CSR", {COMPUTE_POLYGON_NORMALS_CSR_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("AVERAGE_INDEXED_CSR_VEC3", {AVERAGE_INDEXED_CSR_VEC3_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("AVERAGE_INDEXED_PAIRS_VEC3", {AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER}, DrawMode::Points);
+  registerShaderProgram("FILL_LINEAR_UINT", {FILL_LINEAR_UINT_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("TRANSFORMATION_GIZMO_ROT", {TRANSFORMATION_GIZMO_ROT_VERT, TRANSFORMATION_GIZMO_ROT_FRAG}, DrawMode::Triangles);
 
   // === Load rules
@@ -3346,6 +3347,16 @@ void GLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std
                                        size_t count) {
   runTransformFeedbackCompute("AVERAGE_INDEXED_PAIRS_VEC3", {{"t_source", src}, {"t_indsA", indsA}, {"t_indsB", indsB}},
                               "outAvg", dst, count, count);
+}
+
+void GLEngine::fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step,
+                              uint32_t mod) {
+  runTransformFeedbackCompute("FILL_LINEAR_UINT", {}, "outVal", dst, count, count,
+                              [start, step, mod](GLShaderProgram& p) {
+                                p.setUniform("u_start", start);
+                                p.setUniform("u_step", step);
+                                p.setUniform("u_mod", mod);
+                              });
 }
 
 void GLEngine::freeAllOwnedResources() {

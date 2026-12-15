@@ -271,5 +271,15 @@ TEST_F(PolyscopeTest, CurveNetworkDynamicResize) {
   evq->updateData(std::vector<glm::vec3>{});
   polyscope::show(2);
 
+  // Implicit edge presets (line / loop / segments)
+  psCurve->removeAllQuantities();
+  psCurve->updateCurveNetworkLine(nodes0);
+  EXPECT_EQ(psCurve->nEdges(), 3u);
+  psCurve->updateCurveNetworkLoop(nodes0);
+  EXPECT_EQ(psCurve->nEdges(), 4u);
+  psCurve->updateCurveNetworkSegments(nodes0);
+  EXPECT_EQ(psCurve->nEdges(), 2u);
+  polyscope::show(2);
+
   polyscope::removeAllStructures();
 }

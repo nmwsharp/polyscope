@@ -212,6 +212,46 @@ const ShaderStageSpecification AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER = {
       }
 )"};
 
+// Fill a uint32 buffer with an arithmetic progression (optionally modulo u_mod):
+//   out[i] = (u_mod > 0) ? ((u_start + i * u_step) % u_mod) : (u_start + i * u_step).
+const ShaderStageSpecification FILL_LINEAR_UINT_VERT_SHADER = {
+
+    // stage
+    ShaderStageType::Vertex,
+
+    // uniforms
+    {
+        {"u_start", RenderDataType::UInt},
+        {"u_step", RenderDataType::UInt},
+        {"u_mod", RenderDataType::UInt},
+    },
+
+    // attributes
+    {},
+
+    // textures
+    {},
+
+    // transform feedback outputs
+    {
+        {"outVal", RenderDataType::UInt},
+    },
+
+    // source
+    R"(
+      ${ GLSL_VERSION }$
+
+      uniform uint u_start;
+      uniform uint u_step;
+      uniform uint u_mod;
+      out uint outVal;
+
+      void main() {
+        uint v = u_start + uint(gl_VertexID) * u_step;
+        outVal = (u_mod > 0u) ? (v % u_mod) : v;
+      }
+)"};
+
 } // namespace backend_openGL3
 } // namespace render
 } // namespace polyscope

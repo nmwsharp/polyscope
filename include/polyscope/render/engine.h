@@ -817,6 +817,12 @@ public:
                                        std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
                                        size_t count) = 0;
 
+  // Fill a uint32 attribute buffer with an arithmetic progression (optionally modulo `mod` when mod > 0):
+  //   dst[i] = (mod > 0) ? ((start + i * step) % mod) : (start + i * step)  for i in [0, count).
+  // Resizes `dst` to hold at least `count` elements if needed.
+  virtual void fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step = 1,
+                              uint32_t mod = 0) = 0;
+
 protected:
   // TODO Manage a cache of compiled shaders?
 

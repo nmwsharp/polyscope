@@ -136,12 +136,30 @@ public:
   void updateNodePositions2D(const V& newPositions);
 
   // Update both nodes and edges; node/edge counts may change.
-  // Note: there are currently no line/loop/segments convenience helpers for updates, you must pass explicit Ex2 edge
-  // indices
   template <class P, class E>
   void updateCurveNetwork(const P& newNodes, const E& newEdges);
   template <class P, class E>
   void updateCurveNetwork2D(const P& newNodes2D, const E& newEdges);
+
+  // Update nodes (node counts may change) and implicitly construct line / loop / segments edges.
+  template <class P>
+  void updateCurveNetworkLine(const P& newNodes);
+  template <class P>
+  void updateCurveNetworkLine2D(const P& newNodes2D);
+  template <class P>
+  void updateCurveNetworkLoop(const P& newNodes);
+  template <class P>
+  void updateCurveNetworkLoop2D(const P& newNodes2D);
+  template <class P>
+  void updateCurveNetworkSegments(const P& newNodes);
+  template <class P>
+  void updateCurveNetworkSegments2D(const P& newNodes2D);
+
+  // Set edges implicitly from the current node count (computed on-device via transform feedback; useful after
+  // updating nodePositions directly on the GPU).
+  void setEdgesLine();
+  void setEdgesLoop();
+  void setEdgesSegments();
 
   // (optionally) pre-allocates capacity to avoid reallocations on future updateCurveNetwork() calls.
   void reserveCurveNetworkCapacity(size_t nNodes, size_t nEdges);

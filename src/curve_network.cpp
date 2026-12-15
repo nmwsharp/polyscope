@@ -88,6 +88,43 @@ void CurveNetwork::reserveCurveNetworkCapacity(size_t nNodesCap, size_t nEdgesCa
   edgeTipInds.setCapacity(nEdgesCap);
 }
 
+void CurveNetwork::setEdgesLine() {
+  size_t nN = nNodes();
+  size_t nE = (nN >= 2) ? (nN - 1) : 0;
+  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBufferForOverwrite(nE);
+  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBufferForOverwrite(nE);
+  render::engine->fillLinearUInt(tailBuf, nE, 0, 1, 0);
+  render::engine->fillLinearUInt(tipBuf, nE, 1, 1, 0);
+  edgeTailInds.markDeviceBufferUpdated();
+  edgeTipInds.markDeviceBufferUpdated();
+}
+
+void CurveNetwork::setEdgesLoop() {
+  size_t nN = nNodes();
+  size_t nE = nN;
+  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBufferForOverwrite(nE);
+  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBufferForOverwrite(nE);
+  render::engine->fillLinearUInt(tailBuf, nE, 0, 1, 0);
+  render::engine->fillLinearUInt(tipBuf, nE, 1, 1, static_cast<uint32_t>(nN));
+  edgeTailInds.markDeviceBufferUpdated();
+  edgeTipInds.markDeviceBufferUpdated();
+}
+
+void CurveNetwork::setEdgesSegments() {
+  size_t nN = nNodes();
+  if (nN % 2 != 0) {
+    exception("CurveNetwork [" + name + "] setEdgesSegments() requires an even number of nodes (got " +
+              std::to_string(nN) + ")");
+  }
+  size_t nE = nN / 2;
+  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBufferForOverwrite(nE);
+  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBufferForOverwrite(nE);
+  render::engine->fillLinearUInt(tailBuf, nE, 0, 2, 0);
+  render::engine->fillLinearUInt(tipBuf, nE, 1, 2, 0);
+  edgeTailInds.markDeviceBufferUpdated();
+  edgeTipInds.markDeviceBufferUpdated();
+}
+
 void CurveNetwork::checkAllQuantitySizesMatch() {
   if (edgeTailInds.size() != edgeTipInds.size()) {
     exception("CurveNetwork [" + name + "] edgeTailInds (" + std::to_string(edgeTailInds.size()) +
@@ -336,9 +373,8 @@ void CurveNetwork::preparePick() {
   //   0                    nNodes()
 
   if (!nodePickProgram) {
-    nodePickProgram =
-        render::engine->requestShader("RAYCAST_SPHERE", addCurveNetworkNodeRules({"SPHERE_PROPAGATE_PICK"}),
-                                      render::ShaderReplacementDefaults::Pick);
+    nodePickProgram = render::engine->requestShader(
+        "RAYCAST_SPHERE", addCurveNetworkNodeRules({"SPHERE_PROPAGATE_PICK"}), render::ShaderReplacementDefaults::Pick);
     fillNodeGeometryBuffers(*nodePickProgram);
   }
 
