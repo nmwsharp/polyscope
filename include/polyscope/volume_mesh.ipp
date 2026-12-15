@@ -87,11 +87,7 @@ VolumeMesh* registerTetHexMesh(std::string name, const V& vertexPositions, const
 template <class V>
 void VolumeMesh::updateVertexPositions(const V& newPositions) {
   validateSize(newPositions, nVertices(), "newPositions");
-  auto d = standardizeVectorArray<glm::vec3, 3>(newPositions);
-  vertexPositions.resize(d.size());
-  vertexPositions.setDataHost(d);
-  vertexPositions.markHostBufferUpdated();
-  geometryChanged();
+  vertexPositions.setDataHost(standardizeVectorArray<glm::vec3, 3>(newPositions));
 }
 
 

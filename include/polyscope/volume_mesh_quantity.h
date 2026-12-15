@@ -20,6 +20,7 @@ public:
 
   virtual std::shared_ptr<render::ShaderProgram> createSliceProgram() { return nullptr; };
   virtual void drawSlice(polyscope::SlicePlane* sp) {};
+  virtual void resetSliceProgram() {};
 
 public:
   // Build GUI info about this element

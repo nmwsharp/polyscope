@@ -402,6 +402,17 @@ activeLevelSetQuantity(nullptr)
   computeCounts();
   computeConnectivityData();
   updateObjectSpaceBounds();
+
+  // Refresh legacy CPU-filled level-set / volume-slice shaders when vertexPositions changes (host or GPU).
+  vertexPositions.addDataChangedCallback([this](bool) {
+    if (activeLevelSetQuantity != nullptr) activeLevelSetQuantity->levelSetProgram.reset();
+    if (!volumeSlicePlaneListeners.empty()) {
+      refreshVolumeMeshListeners();
+      for (auto& q : quantities) {
+        static_cast<VolumeMeshQuantity*>(q.second.get())->resetSliceProgram();
+      }
+    }
+  });
 }
 
 void VolumeMesh::computeCounts() {
