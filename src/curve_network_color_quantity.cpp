@@ -48,8 +48,8 @@ void CurveNetworkColorQuantity::draw() {
 CurveNetworkNodeColorQuantity::CurveNetworkNodeColorQuantity(std::string name, std::vector<glm::vec3> values_,
                                                              CurveNetwork& network_)
     : CurveNetworkColorQuantity(name, network_, "node", values_),
-      edgeTailColors(this, uniquePrefix() + "edgeTailColors", render::gatherFrom(colors, parent.edgeTailInds)),
-      edgeTipColors(this, uniquePrefix() + "edgeTipColors", render::gatherFrom(colors, parent.edgeTipInds)) {}
+      edgeTailColors(this, uniquePrefix() + "edgeTailColors", render::gatherFrom(colors, parent.edgeInds, 0)),
+      edgeTipColors(this, uniquePrefix() + "edgeTipColors", render::gatherFrom(colors, parent.edgeInds, 1)) {}
 
 void CurveNetworkNodeColorQuantity::createProgram() {
 
@@ -122,12 +122,12 @@ CurveNetworkEdgeColorQuantity::CurveNetworkEdgeColorQuantity(std::string name, s
     : CurveNetworkColorQuantity(name, network_, "edge", values_),
       nodeAverageColors(this, uniquePrefix() + "#nodeAverageColors",
                         std::bind(&CurveNetworkEdgeColorQuantity::updateNodeAverageColors, this),
-                        {&colors, &parent.edgeTailInds, &parent.edgeTipInds}) {}
+                        {&colors, &parent.edgeInds}) {}
 
 void CurveNetworkEdgeColorQuantity::draw() {
   if (!isEnabled()) return;
 
-  // Connectivity changes are mostly tracked via edgeTailInds/edgeTipInds dependencies; this handles the unlikely case
+  // Connectivity changes are mostly tracked via edgeInds dependencies; this handles the unlikely case
   // where nodePositions changes size alone without modifying edges; this essentially just sets the default value for
   // the new unused nodes which must now exist.
   if (nodeAverageColors.size() != parent.nNodes()) {
@@ -179,8 +179,7 @@ void CurveNetworkEdgeColorQuantity::createProgram() {
 // NOTE: Computed on CPU (scatter from edges to nodes), so updating edge colors on-device incurs a host readback
 // to recompute these averaged node colors.
 void CurveNetworkEdgeColorQuantity::updateNodeAverageColors() {
-  parent.edgeTailInds.ensureHostBufferPopulated();
-  parent.edgeTipInds.ensureHostBufferPopulated();
+  parent.edgeInds.ensureHostBufferPopulated();
   colors.ensureHostBufferPopulated();
   size_t nN = parent.nNodes();
   size_t nE = parent.nEdges();
@@ -191,8 +190,9 @@ void CurveNetworkEdgeColorQuantity::updateNodeAverageColors() {
   for (size_t iN = 0; iN < nN; iN++) nodeAverageColors.setHostValue(iN, glm::vec3{0., 0., 0.});
 
   for (size_t iE = 0; iE < nE; iE++) {
-    size_t eTail = parent.edgeTailInds.getHostValue(iE);
-    size_t eTip = parent.edgeTipInds.getHostValue(iE);
+    glm::uvec2 e = parent.edgeInds.getHostValue(iE);
+    size_t eTail = e.x;
+    size_t eTip = e.y;
     glm::vec3 c = colors.getHostValue(iE);
 
     if (eTail >= nN || eTip >= nN) {

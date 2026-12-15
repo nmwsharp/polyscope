@@ -423,30 +423,23 @@ const ShaderReplacementRule CYLINDER_PROPAGATE_PICK (
     /* rule name */ "CYLINDER_PROPAGATE_PICK",
     { /* replacement sources */
       {"VERT_DECLARATIONS", R"(
-          in uint a_tailInd;
-          in uint a_tipInd;
-          flat out uint a_tailIndToGeom;
-          flat out uint a_tipIndToGeom;
+          in uvec2 a_edgeInds;
+          flat out uvec2 a_edgeIndsToGeom;
         )"},
       {"VERT_ASSIGNMENTS", R"(
-          a_tailIndToGeom = a_tailInd;
-          a_tipIndToGeom = a_tipInd;
+          a_edgeIndsToGeom = a_edgeInds;
         )"},
       {"GEOM_DECLARATIONS", R"(
-          flat in uint a_tailIndToGeom[];
-          flat in uint a_tipIndToGeom[];
-          flat out uint a_tailIndToFrag;
-          flat out uint a_tipIndToFrag;
+          flat in uvec2 a_edgeIndsToGeom[];
+          flat out uvec2 a_edgeIndsToFrag;
           flat out uint a_edgePrimIDToFrag;
         )"},
       {"GEOM_PER_EMIT", R"(
-          a_tailIndToFrag = a_tailIndToGeom[0];
-          a_tipIndToFrag = a_tipIndToGeom[0];
+          a_edgeIndsToFrag = a_edgeIndsToGeom[0];
           a_edgePrimIDToFrag = uint(gl_PrimitiveIDIn);
         )"},
       {"FRAG_DECLARATIONS", R"(
-          flat in uint a_tailIndToFrag;
-          flat in uint a_tipIndToFrag;
+          flat in uvec2 a_edgeIndsToFrag;
           flat in uint a_edgePrimIDToFrag;
           uniform uint u_pickStartLow;   // lower 32 bits of the global pick index for node 0
           uniform uint u_pickStartHigh;  // upper 32 bits of the global pick index for node 0
@@ -459,11 +452,11 @@ const ShaderReplacementRule CYLINDER_PROPAGATE_PICK (
           float endWidth = 0.2;
           uint pickLocalID;
           if(tEdge < endWidth) {
-            pickLocalID = a_tailIndToFrag;
+            pickLocalID = a_edgeIndsToFrag.x;
           } else if (tEdge < (1.0f - endWidth)) {
             pickLocalID = u_nNodes + a_edgePrimIDToFrag;
           } else {
-            pickLocalID = a_tipIndToFrag;
+            pickLocalID = a_edgeIndsToFrag.y;
           }
           vec3 shadeColor = pickIndexToColor(u_pickStartLow, u_pickStartHigh, pickLocalID);
         )"},
@@ -474,8 +467,7 @@ const ShaderReplacementRule CYLINDER_PROPAGATE_PICK (
       {"u_nNodes",        RenderDataType::UInt},
     },
     /* attributes */ {
-      {"a_tailInd", RenderDataType::UInt},
-      {"a_tipInd", RenderDataType::UInt},
+      {"a_edgeInds", RenderDataType::Vector2UInt},
     },
     /* textures */ {}
 );

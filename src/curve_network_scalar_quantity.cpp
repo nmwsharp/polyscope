@@ -78,8 +78,8 @@ std::string CurveNetworkScalarQuantity::niceName() { return name + " (" + define
 CurveNetworkNodeScalarQuantity::CurveNetworkNodeScalarQuantity(std::string name, const std::vector<float>& values_,
                                                                CurveNetwork& network_, DataType dataType_)
     : CurveNetworkScalarQuantity(name, network_, "node", values_, dataType_),
-      edgeTailValues(this, uniquePrefix() + "edgeTailValues", render::gatherFrom(values, parent.edgeTailInds)),
-      edgeTipValues(this, uniquePrefix() + "edgeTipValues", render::gatherFrom(values, parent.edgeTipInds)) {}
+      edgeTailValues(this, uniquePrefix() + "edgeTailValues", render::gatherFrom(values, parent.edgeInds, 0)),
+      edgeTipValues(this, uniquePrefix() + "edgeTipValues", render::gatherFrom(values, parent.edgeInds, 1)) {}
 
 void CurveNetworkNodeScalarQuantity::createProgram() {
   // Create the program to draw this quantity
@@ -141,12 +141,12 @@ CurveNetworkEdgeScalarQuantity::CurveNetworkEdgeScalarQuantity(std::string name,
     : CurveNetworkScalarQuantity(name, network_, "edge", values_, dataType_),
       nodeAverageValues(this, uniquePrefix() + "#nodeAverageValues",
                         std::bind(&CurveNetworkEdgeScalarQuantity::updateNodeAverageValues, this),
-                        {&values, &parent.edgeTailInds, &parent.edgeTipInds}) {}
+                        {&values, &parent.edgeInds}) {}
 
 void CurveNetworkEdgeScalarQuantity::draw() {
   if (!isEnabled()) return;
 
-  // Connectivity changes are mostly tracked via edgeTailInds/edgeTipInds dependencies; this handles the unlikely case
+  // Connectivity changes are mostly tracked via edgeInds dependencies; this handles the unlikely case
   // where nodePositions changes size alone without modifying edges; this essentially just sets the default value for
   // the new unused nodes which must now exist.
   if (nodeAverageValues.size() != parent.nNodes()) {
@@ -201,8 +201,7 @@ void CurveNetworkEdgeScalarQuantity::createProgram() {
 // NOTE: Computed on CPU (scatter from edges to nodes), so updating edge scalars on-device incurs a host readback
 // to recompute these averaged node values.
 void CurveNetworkEdgeScalarQuantity::updateNodeAverageValues() {
-  parent.edgeTailInds.ensureHostBufferPopulated();
-  parent.edgeTipInds.ensureHostBufferPopulated();
+  parent.edgeInds.ensureHostBufferPopulated();
   values.ensureHostBufferPopulated();
   size_t nN = parent.nNodes();
   size_t nE = parent.nEdges();
@@ -223,8 +222,9 @@ void CurveNetworkEdgeScalarQuantity::updateNodeAverageValues() {
     };
 
     for (size_t iE = 0; iE < nE; iE++) {
-      size_t eTail = parent.edgeTailInds.getHostValue(iE);
-      size_t eTip = parent.edgeTipInds.getHostValue(iE);
+      glm::uvec2 e = parent.edgeInds.getHostValue(iE);
+      size_t eTail = e.x;
+      size_t eTip = e.y;
       if (eTail >= nN || eTip >= nN) {
         exception("CurveNetwork [" + parent.name + "] edge " + std::to_string(iE) +
                   " has out-of-bounds node indices { " + std::to_string(eTail) + " , " + std::to_string(eTip) +
@@ -256,8 +256,9 @@ void CurveNetworkEdgeScalarQuantity::updateNodeAverageValues() {
 
     // mean reduction
     for (size_t iE = 0; iE < nE; iE++) {
-      size_t eTail = parent.edgeTailInds.getHostValue(iE);
-      size_t eTip = parent.edgeTipInds.getHostValue(iE);
+      glm::uvec2 e = parent.edgeInds.getHostValue(iE);
+      size_t eTail = e.x;
+      size_t eTip = e.y;
       float v = values.getHostValue(iE);
 
       if (eTail >= nN || eTip >= nN) {

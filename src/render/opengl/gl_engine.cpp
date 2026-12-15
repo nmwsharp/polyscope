@@ -3124,7 +3124,7 @@ void GLEngine::populateDefaultShadersAndRules() {
   registerShaderProgram("COMPUTE_POLYGON_NORMALS_CSR", {COMPUTE_POLYGON_NORMALS_CSR_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("AVERAGE_INDEXED_CSR_VEC3", {AVERAGE_INDEXED_CSR_VEC3_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("AVERAGE_INDEXED_PAIRS_VEC3", {AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER}, DrawMode::Points);
-  registerShaderProgram("FILL_LINEAR_UINT", {FILL_LINEAR_UINT_VERT_SHADER}, DrawMode::Points);
+  registerShaderProgram("FILL_LINEAR_UVEC2", {FILL_LINEAR_UVEC2_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("TRANSFORMATION_GIZMO_ROT", {TRANSFORMATION_GIZMO_ROT_VERT, TRANSFORMATION_GIZMO_ROT_FRAG}, DrawMode::Triangles);
 
   // === Load rules
@@ -3302,15 +3302,33 @@ void GLEngine::runTransformFeedbackCompute(
 
 void GLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src,
                                             std::shared_ptr<AttributeBuffer> indices,
-                                            std::shared_ptr<AttributeBuffer> dst, size_t nIndices) {
+                                            std::shared_ptr<AttributeBuffer> dst, size_t nIndices, uint32_t indexStride,
+                                            uint32_t indexOffset) {
   if (!src || !indices || !dst) {
     exception("gatherIndexedAttributeBuffer(): null buffer");
   }
   if (src->getType() != dst->getType() || src->getArrayCount() != dst->getArrayCount()) {
     exception("gatherIndexedAttributeBuffer(): src and dst attribute buffers must have matching type and array count");
   }
-  if (indices->getType() != RenderDataType::UInt || indices->getArrayCount() != 1) {
-    exception("gatherIndexedAttributeBuffer(): index buffer must have type UInt and arrayCount 1");
+  uint32_t indexComps = 0;
+  switch (indices->getType()) {
+  case RenderDataType::UInt:
+    indexComps = 1;
+    break;
+  case RenderDataType::Vector2UInt:
+    indexComps = 2;
+    break;
+  case RenderDataType::Vector3UInt:
+    indexComps = 3;
+    break;
+  case RenderDataType::Vector4UInt:
+    indexComps = 4;
+    break;
+  default:
+    break;
+  }
+  if (indexComps == 0 || indices->getArrayCount() != 1 || indexStride != indexComps || indexOffset >= indexStride) {
+    exception("gatherIndexedAttributeBuffer(): incompatible index buffer type or stride/offset");
   }
   if (nIndices > 0 && indices->isSet() && indices->getBufferSize() < nIndices) {
     exception("gatherIndexedAttributeBuffer(): index buffer is smaller than nIndices");
@@ -3321,8 +3339,11 @@ void GLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src
   size_t totalWords = nIndices * static_cast<size_t>(wordsPerElem);
 
   runTransformFeedbackCompute("GATHER_INDEXED_BUFFER", {{"t_source", src}, {"t_indices", indices}}, "outWord", dst,
-                              nIndices, totalWords,
-                              [wordsPerElem](GLShaderProgram& p) { p.setUniform("u_wordsPerElem", wordsPerElem); });
+                              nIndices, totalWords, [wordsPerElem, indexStride, indexOffset](GLShaderProgram& p) {
+                                p.setUniform("u_wordsPerElem", wordsPerElem);
+                                p.setUniform("u_indexStride", static_cast<int>(indexStride));
+                                p.setUniform("u_indexOffset", static_cast<int>(indexOffset));
+                              });
 }
 
 void GLEngine::computePolygonNormalsCSR(std::shared_ptr<AttributeBuffer> positions,
@@ -3342,16 +3363,16 @@ void GLEngine::averageIndexedCSRVec3(std::shared_ptr<AttributeBuffer> src, std::
                               count);
 }
 
-void GLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
-                                       std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
-                                       size_t count) {
-  runTransformFeedbackCompute("AVERAGE_INDEXED_PAIRS_VEC3", {{"t_source", src}, {"t_indsA", indsA}, {"t_indsB", indsB}},
-                              "outAvg", dst, count, count);
+void GLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src,
+                                       std::shared_ptr<AttributeBuffer> indexPairs,
+                                       std::shared_ptr<AttributeBuffer> dst, size_t count) {
+  runTransformFeedbackCompute("AVERAGE_INDEXED_PAIRS_VEC3", {{"t_source", src}, {"t_indexPairs", indexPairs}}, "outAvg",
+                              dst, count, count);
 }
 
-void GLEngine::fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step,
-                              uint32_t mod) {
-  runTransformFeedbackCompute("FILL_LINEAR_UINT", {}, "outVal", dst, count, count,
+void GLEngine::fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t count, glm::uvec2 start, glm::uvec2 step,
+                               glm::uvec2 mod) {
+  runTransformFeedbackCompute("FILL_LINEAR_UVEC2", {}, "outVal", dst, count, count,
                               [start, step, mod](GLShaderProgram& p) {
                                 p.setUniform("u_start", start);
                                 p.setUniform("u_step", step);

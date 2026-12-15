@@ -35,6 +35,16 @@ public:
   // Tell Polyscope that you wrote updated data directly into the device-side attribute or texture buffer.
   virtual void markDeviceBufferUpdated() = 0;
 
+  // Get the size / capacity of the data in the buffer (always size() <= capacity()).
+  // For lazy/computed buffers, reflects the size/capacity as of the most recent compute/setCapacity().
+  size_t size() const { return currentSize; }
+  size_t capacity() const { return managedCapacity; }
+
+  // Get a reference to the underlying GPU-side attribute buffer (for DeviceBufferType::Attribute),
+  // allocating and populating it on the device if needed.
+  // (Note that if you write to this buffer externally, you MUST call markDeviceBufferUpdated().)
+  std::shared_ptr<render::AttributeBuffer> getRenderAttributeBuffer();
+
   // Returns true if a GPU-side attribute or texture buffer is currently allocated.
   bool hasDeviceBuffer() const;
 
@@ -165,13 +175,7 @@ public:
   // But in settings where we e.g. incrementally add elements or change the number of data elements on each frame, we
   // may want to allocate a larger capacity to avoid expensive re-allocation each time.
 
-  // Get the size of the data in the buffer. Always <= capacity().
-  // For lazy/computed buffers, reflects the size as of the most recent compute (0 before first compute).
-  size_t size() const;
-
-  // Get the capacity of the buffer. The maximum size the buffer can be resized to without triggering a reallocation.
-  // Always >= size(). For lazy/computed buffers, reflects the capacity as of the most recent compute/setCapacity().
-  size_t capacity() const;
+  // (size() and capacity() are inherited from ManagedBufferBase.)
 
   // Set the managed capacity to newCapacity. Unlike resize(), which grows capacity via amortized
   // doubling, this sets the logical capacity to a precise value. Error if newCapacity < size().
@@ -309,10 +313,7 @@ public:
   // running computeFunc() if needed/stale and uploading from host if necessary.
   void ensureDeviceBufferPopulated() override;
 
-  // Get a reference to the underlying GPU-side attribute buffer (for DeviceBufferType::Attribute),
-  // allocating and populating it on the device if needed.
-  // (Note that if you write to this buffer externally, you MUST call markDeviceBufferUpdated() below.)
-  std::shared_ptr<render::AttributeBuffer> getRenderAttributeBuffer();
+  // (getRenderAttributeBuffer() is inherited from ManagedBufferBase.)
 
   // Get a reference to the underlying GPU-side texture buffer (for DeviceBufferType::Texture1d/2d/3d),
   // allocating and populating it on the device if needed.
@@ -358,16 +359,23 @@ private:
 // buffers.
 
 // Spec passed to the ManagedBuffer constructor to create a lazy GPU-gathered buffer.
-// Construct via the named helper render::gatherFrom(source, indices).
+// Construct via the named helper render::gatherFrom(source, indices) or render::gatherFrom(source, indexPairs, comp).
 template <typename T>
 struct GatherFromSpec {
   ManagedBuffer<T>& source;
-  ManagedBuffer<uint32_t>& indices;
+  ManagedBufferBase& indices;
+  uint32_t indexStride;
+  uint32_t indexOffset;
 };
 
 template <typename T>
 GatherFromSpec<T> gatherFrom(ManagedBuffer<T>& source, ManagedBuffer<uint32_t>& indices) {
-  return GatherFromSpec<T>{source, indices};
+  return GatherFromSpec<T>{source, indices, 1, 0};
+}
+
+template <typename T>
+GatherFromSpec<T> gatherFrom(ManagedBuffer<T>& source, ManagedBuffer<glm::uvec2>& indices, uint32_t component) {
+  return GatherFromSpec<T>{source, indices, 2, component};
 }
 
 

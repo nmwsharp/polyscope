@@ -16,6 +16,8 @@ const ShaderStageSpecification GATHER_INDEXED_BUFFER_VERT_SHADER = {
     // uniforms
     {
         {"u_wordsPerElem", RenderDataType::Int},
+        {"u_indexStride", RenderDataType::Int},
+        {"u_indexOffset", RenderDataType::Int},
     },
 
     // attributes
@@ -39,12 +41,14 @@ const ShaderStageSpecification GATHER_INDEXED_BUFFER_VERT_SHADER = {
       uniform usamplerBuffer t_source;
       uniform usamplerBuffer t_indices;
       uniform int u_wordsPerElem;
+      uniform int u_indexStride;
+      uniform int u_indexOffset;
       out uint outWord;
 
       void main() {
         int outElem = gl_VertexID / u_wordsPerElem;
         int comp = gl_VertexID - outElem * u_wordsPerElem;
-        uint srcElem = texelFetch(t_indices, outElem).r;
+        uint srcElem = texelFetch(t_indices, outElem * u_indexStride + u_indexOffset).r;
         outWord = texelFetch(t_source, int(srcElem) * u_wordsPerElem + comp).r;
       }
 )"};
@@ -180,8 +184,7 @@ const ShaderStageSpecification AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER = {
     // textures
     {
         {"t_source", ShaderTextureType::TextureBuffer},
-        {"t_indsA", ShaderTextureType::TextureBuffer},
-        {"t_indsB", ShaderTextureType::TextureBuffer},
+        {"t_indexPairs", ShaderTextureType::TextureBuffer},
     },
 
     // transform feedback outputs
@@ -194,8 +197,7 @@ const ShaderStageSpecification AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER = {
       ${ GLSL_VERSION }$
 
       uniform samplerBuffer t_source;
-      uniform usamplerBuffer t_indsA;
-      uniform usamplerBuffer t_indsB;
+      uniform usamplerBuffer t_indexPairs;
       out vec3 outAvg;
 
       vec3 fetchVec3(uint idx) {
@@ -206,24 +208,24 @@ const ShaderStageSpecification AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER = {
       }
 
       void main() {
-        uint iA = texelFetch(t_indsA, gl_VertexID).r;
-        uint iB = texelFetch(t_indsB, gl_VertexID).r;
+        uint iA = texelFetch(t_indexPairs, gl_VertexID * 2).r;
+        uint iB = texelFetch(t_indexPairs, gl_VertexID * 2 + 1).r;
         outAvg = 0.5 * (fetchVec3(iA) + fetchVec3(iB));
       }
 )"};
 
-// Fill a uint32 buffer with an arithmetic progression (optionally modulo u_mod):
-//   out[i] = (u_mod > 0) ? ((u_start + i * u_step) % u_mod) : (u_start + i * u_step).
-const ShaderStageSpecification FILL_LINEAR_UINT_VERT_SHADER = {
+// Fill a uvec2 buffer with component-wise arithmetic progressions (optionally modulo u_mod):
+//   out[i].c = (u_mod.c > 0) ? ((u_start.c + i * u_step.c) % u_mod.c) : (u_start.c + i * u_step.c).
+const ShaderStageSpecification FILL_LINEAR_UVEC2_VERT_SHADER = {
 
     // stage
     ShaderStageType::Vertex,
 
     // uniforms
     {
-        {"u_start", RenderDataType::UInt},
-        {"u_step", RenderDataType::UInt},
-        {"u_mod", RenderDataType::UInt},
+        {"u_start", RenderDataType::Vector2UInt},
+        {"u_step", RenderDataType::Vector2UInt},
+        {"u_mod", RenderDataType::Vector2UInt},
     },
 
     // attributes
@@ -234,21 +236,22 @@ const ShaderStageSpecification FILL_LINEAR_UINT_VERT_SHADER = {
 
     // transform feedback outputs
     {
-        {"outVal", RenderDataType::UInt},
+        {"outVal", RenderDataType::Vector2UInt},
     },
 
     // source
     R"(
       ${ GLSL_VERSION }$
 
-      uniform uint u_start;
-      uniform uint u_step;
-      uniform uint u_mod;
-      out uint outVal;
+      uniform uvec2 u_start;
+      uniform uvec2 u_step;
+      uniform uvec2 u_mod;
+      out uvec2 outVal;
 
       void main() {
-        uint v = u_start + uint(gl_VertexID) * u_step;
-        outVal = (u_mod > 0u) ? (v % u_mod) : v;
+        uvec2 v = u_start + uint(gl_VertexID) * u_step;
+        outVal = uvec2((u_mod.x > 0u) ? (v.x % u_mod.x) : v.x,
+                       (u_mod.y > 0u) ? (v.y % u_mod.y) : v.y);
       }
 )"};
 

@@ -794,7 +794,8 @@ public:
   // Resizes `dst` to hold at least `nIndices` elements if needed.
   virtual void gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src,
                                             std::shared_ptr<AttributeBuffer> indices,
-                                            std::shared_ptr<AttributeBuffer> dst, size_t nIndices) = 0;
+                                            std::shared_ptr<AttributeBuffer> dst, size_t nIndices,
+                                            uint32_t indexStride = 1, uint32_t indexOffset = 0) = 0;
 
   // Compute per-polygon unit normals for a CSR polygon list (vertex positions + starts/entries).
   // Resizes `dstNormals` to hold at least `count` elements if needed.
@@ -810,18 +811,18 @@ public:
                                      std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dst,
                                      size_t count) = 0;
 
-  // Compute indexed pairwise vec3 averages:
-  //   dst[i] = 0.5 * (src[indsA[i]] + src[indsB[i]])  for i in [0, count).
+  // Compute indexed pairwise vec3 averages from a Vector2UInt index-pair buffer:
+  //   dst[i] = 0.5 * (src[indexPairs[i].x] + src[indexPairs[i].y])  for i in [0, count).
   // Resizes `dst` to hold at least `count` elements if needed.
-  virtual void averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
-                                       std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
-                                       size_t count) = 0;
+  virtual void averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src,
+                                       std::shared_ptr<AttributeBuffer> indexPairs,
+                                       std::shared_ptr<AttributeBuffer> dst, size_t count) = 0;
 
-  // Fill a uint32 attribute buffer with an arithmetic progression (optionally modulo `mod` when mod > 0):
-  //   dst[i] = (mod > 0) ? ((start + i * step) % mod) : (start + i * step)  for i in [0, count).
+  // Fill a uvec2 attribute buffer with component-wise arithmetic progressions (optionally modulo `mod.c` when > 0):
+  //   dst[i].c = (mod.c > 0) ? ((start.c + i * step.c) % mod.c) : (start.c + i * step.c)  for i in [0, count).
   // Resizes `dst` to hold at least `count` elements if needed.
-  virtual void fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step = 1,
-                              uint32_t mod = 0) = 0;
+  virtual void fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t count, glm::uvec2 start,
+                               glm::uvec2 step = glm::uvec2{1, 1}, glm::uvec2 mod = glm::uvec2{0, 0}) = 0;
 
 protected:
   // TODO Manage a cache of compiled shaders?

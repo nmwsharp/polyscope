@@ -129,6 +129,12 @@ void ManagedBufferBase::recordDependencyVersions() {
   }
 }
 
+std::shared_ptr<render::AttributeBuffer> ManagedBufferBase::getRenderAttributeBuffer() {
+  checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
+  ensureDeviceBufferPopulated();
+  return renderAttributeBuffer;
+}
+
 bool ManagedBufferBase::hasDeviceBuffer() const {
   return renderAttributeBuffer != nullptr || renderTextureBuffer != nullptr;
 }
@@ -240,30 +246,30 @@ ManagedBuffer<T>::ManagedBuffer(ManagedBufferRegistry* registry_, const std::str
 }
 
 // A helper constructor to create computed buffers which gather their contents from other source + index buffers.
-// The computeFunc gathers out[i] = source[indices[i]].
+// The computeFunc gathers out[i] = source[indices[i]] (or a component of an integer-vector index buffer).
 template <typename T>
 ManagedBuffer<T>::ManagedBuffer(ManagedBufferRegistry* registry_, const std::string& name_,
                                 GatherFromSpec<T> gatherSpec)
-    : ManagedBuffer(registry_, name_,
-                    // The computeFunc which does the gathering
-                    [this, gatherSpec]() {
-                      ManagedBuffer<T>& source = gatherSpec.source;
-                      ManagedBuffer<uint32_t>& indices = gatherSpec.indices;
-                      source.checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
-                      indices.checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
+    : ManagedBuffer(
+          registry_, name_,
+          // The computeFunc which does the gathering
+          [this, gatherSpec]() {
+            ManagedBuffer<T>& source = gatherSpec.source;
+            ManagedBufferBase& indices = gatherSpec.indices;
 
-                      // Ensure upstream source and index buffers are allocated and current on device
-                      // without forcing a host readback if they are device-canonical.
-                      std::shared_ptr<render::AttributeBuffer> srcBuf = source.getRenderAttributeBuffer();
-                      std::shared_ptr<render::AttributeBuffer> idxBuf = indices.getRenderAttributeBuffer();
+            // Ensure upstream source and index buffers are allocated and current on device
+            // without forcing a host readback if they are device-canonical.
+            std::shared_ptr<render::AttributeBuffer> srcBuf = source.getRenderAttributeBuffer();
+            std::shared_ptr<render::AttributeBuffer> idxBuf = indices.getRenderAttributeBuffer();
 
-                      // Fancy: on-device gather via transform feedback
-                      size_t nIndices = indices.size();
-                      std::shared_ptr<render::AttributeBuffer> dstBuf = getRenderAttributeBufferForOverwrite(nIndices);
-                      render::engine->gatherIndexedAttributeBuffer(srcBuf, idxBuf, dstBuf, nIndices);
-                      markDeviceBufferUpdated();
-                    },
-                    {&gatherSpec.source, &gatherSpec.indices}) {}
+            // Fancy: on-device gather via transform feedback
+            size_t nIndices = indices.size();
+            std::shared_ptr<render::AttributeBuffer> dstBuf = getRenderAttributeBufferForOverwrite(nIndices);
+            render::engine->gatherIndexedAttributeBuffer(srcBuf, idxBuf, dstBuf, nIndices, gatherSpec.indexStride,
+                                                         gatherSpec.indexOffset);
+            markDeviceBufferUpdated();
+          },
+          {&gatherSpec.source, &gatherSpec.indices}) {}
 
 template <typename T>
 ManagedBuffer<T>::~ManagedBuffer() {
@@ -695,13 +701,6 @@ void ManagedBuffer<T>::recomputeIfPopulated() {
   if (hostBufferValid) {
     markHostBufferUpdated();
   }
-}
-
-template <typename T>
-std::shared_ptr<render::AttributeBuffer> ManagedBuffer<T>::getRenderAttributeBuffer() {
-  checkDeviceBufferTypeIs(DeviceBufferType::Attribute);
-  ensureDeviceBufferPopulated();
-  return renderAttributeBuffer;
 }
 
 template <typename T>

@@ -68,8 +68,7 @@ public:
   render::ManagedBuffer<glm::vec3> nodePositions;
 
   // connectivity / indices
-  render::ManagedBuffer<uint32_t> edgeTailInds; // E indices into the node list
-  render::ManagedBuffer<uint32_t> edgeTipInds;  // E indices into the node list
+  render::ManagedBuffer<glm::uvec2> edgeInds; // E pairs (tail, tip) of indices into the node list
 
   // internally-computed geometry
   render::ManagedBuffer<glm::vec3> edgeCenters;
@@ -114,7 +113,7 @@ public:
   // The nodes that make up this curve network
   std::vector<size_t> nodeDegrees; // populated on construction
   size_t nNodes() { return nodePositions.size(); }
-  size_t nEdges() { return edgeTailInds.size(); }
+  size_t nEdges() { return edgeInds.size(); }
 
   // Misc data
   static const std::string structureTypeName;
