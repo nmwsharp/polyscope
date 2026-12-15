@@ -133,15 +133,32 @@ IntegerLabelQuantityBase* IntegerLabelQuantityBase::setLabelDepthOffset(float ne
 }
 float IntegerLabelQuantityBase::getLabelDepthOffset() { return labelDepthOffset.get(); }
 
+size_t IntegerLabelQuantityBase::nLabels() { return positions.size(); }
+
 // === Labels with explicit positions and values
 
 IntegerLabelQuantity::IntegerLabelQuantity(std::string name, Structure& parentStructure,
                                            std::vector<glm::vec3> positions_, std::vector<int32_t> values_)
     : IntegerLabelQuantityBase(name, parentStructure, ownedPositions),
       ownedPositions(this, uniquePrefix() + "positions", std::move(positions_)),
-      values(this, uniquePrefix() + "values", std::move(values_)) {}
+      values(this, uniquePrefix() + "values", std::move(values_)) {
+  ownedPositions.setAllowResize(true);
+  values.setAllowResize(true);
+}
 
-size_t IntegerLabelQuantity::nLabels() { return positions.size(); }
+void IntegerLabelQuantity::drawDelayed() {
+  if (!isEnabled()) return;
+  if (ownedPositions.size() != values.size()) {
+    exception("IntegerLabelQuantity [" + name + "] positions (" + std::to_string(ownedPositions.size()) +
+              ") and values (" + std::to_string(values.size()) + ") have mismatched sizes");
+  }
+  IntegerLabelQuantityBase::drawDelayed();
+}
+
+void IntegerLabelQuantity::reserveCapacity(size_t newCapacity) {
+  ownedPositions.setCapacity(newCapacity);
+  values.setCapacity(newCapacity);
+}
 
 void IntegerLabelQuantity::setDataAttributes(render::ShaderProgram& p) {
   p.setAttribute("a_position", positions);

@@ -310,6 +310,7 @@ SET(HEADERS
   ${INCLUDE_ROOT}/floating_quantity_structure.h
   ${INCLUDE_ROOT}/floating_quantity.h
   ${INCLUDE_ROOT}/integer_label_quantity.h
+  ${INCLUDE_ROOT}/integer_label_quantity.ipp
   ${INCLUDE_ROOT}/floating_quantities.h
   ${INCLUDE_ROOT}/group.h
   ${INCLUDE_ROOT}/image_quantity.h
