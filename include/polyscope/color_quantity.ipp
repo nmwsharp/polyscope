@@ -33,7 +33,9 @@ void ColorQuantity<QuantityT>::updateData(const V& newColors) {
     validateSize(newColors, colors.size(), "color quantity");
   }
   auto d = standardizeVectorArray<glm::vec3, 3>(newColors);
-  colors.resize(d.size());
+  if (allowSizeUpdates) {
+    colors.resize(d.size());
+  }
   colors.setDataHost(d);
 }
 

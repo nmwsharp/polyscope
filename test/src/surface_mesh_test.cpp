@@ -670,6 +670,37 @@ TEST_F(PolyscopeTest, SurfaceMeshOneForm) {
   polyscope::removeAllStructures();
 }
 
+TEST_F(PolyscopeTest, SurfaceMeshUpdates) {
+  auto psMesh = registerTriangleMesh();
+  size_t nV = psMesh->nVertices();
+  size_t nF = psMesh->nFaces();
+  auto vsq = psMesh->addVertexScalarQuantity("vs", std::vector<float>(nV, 0.f));
+  auto vcq = psMesh->addVertexColorQuantity("vc", std::vector<glm::vec3>(nV, {0.1f, 0.2f, 0.3f}));
+  auto pq = psMesh->addVertexParameterizationQuantity("uv", std::vector<glm::vec2>(nV, {0.f, 0.f}));
+  auto tsq =
+      psMesh->addTextureScalarQuantity("ts", *pq, 4, 6, std::vector<float>(24, 0.f), polyscope::ImageOrigin::UpperLeft);
+  auto tcq = psMesh->addTextureColorQuantity("tc", *pq, 4, 6, std::vector<glm::vec3>(24, {0.f, 0.f, 0.f}),
+                                             polyscope::ImageOrigin::UpperLeft);
+  auto vvq = psMesh->addVertexVectorQuantity("vv", std::vector<glm::vec3>(nV, {0.f, 1.f, 0.f}));
+  std::vector<glm::vec3> bx(nF, {1.f, 0.f, 0.f}), by(nF, {0.f, 1.f, 0.f});
+  auto ftq = psMesh->addFaceTangentVectorQuantity("ft", std::vector<glm::vec2>(nF, {1.f, 0.f}), bx, by);
+  vsq->setEnabled(true);
+  polyscope::show(2);
+
+  psMesh->updateVertexPositions(std::vector<glm::vec3>(nV, {0.5f, 0.5f, 0.5f}));
+  vsq->updateData(std::vector<float>(nV, 1.f));
+  vcq->updateData(std::vector<glm::vec3>(nV, {0.8f, 0.1f, 0.2f}));
+  pq->updateCoords(std::vector<glm::vec2>(nV, {0.5f, 0.5f}));
+  tsq->updateData(std::vector<float>(24, 2.f));
+  tcq->updateData(std::vector<glm::vec3>(24, {0.2f, 0.8f, 0.4f}));
+  vvq->updateData(std::vector<glm::vec3>(nV, {1.f, 0.f, 0.f}));
+  ftq->updateData(std::vector<glm::vec2>(nF, {0.f, 1.f}));
+  polyscope::show(2);
+
+  EXPECT_THROW(psMesh->updateVertexPositions(std::vector<glm::vec3>(nV + 1)), std::runtime_error);
+  polyscope::removeAllStructures();
+}
+
 
 // ============================================================
 // =============== Simple Surface Mesh

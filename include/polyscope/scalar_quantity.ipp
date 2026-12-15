@@ -317,7 +317,9 @@ void ScalarQuantity<QuantityT>::updateData(const V& newValues) {
     validateSize(newValues, values.size(), "scalar quantity " + quantity.name);
   }
   auto d = standardizeArray<float, V>(newValues);
-  values.resize(d.size());
+  if (allowSizeUpdates) {
+    values.resize(d.size());
+  }
   values.setDataHost(d);
 }
 

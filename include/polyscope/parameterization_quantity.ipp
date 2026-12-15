@@ -232,7 +232,9 @@ void ParameterizationQuantity<QuantityT>::updateCoords(const V& newCoords) {
     validateSize(newCoords, coords.size(), "parameterization quantity " + quantity.name);
   }
   auto d = standardizeVectorArray<glm::vec2, 2>(newCoords);
-  coords.resize(d.size());
+  if (allowSizeUpdates) {
+    coords.resize(d.size());
+  }
   coords.setDataHost(d);
 }
 

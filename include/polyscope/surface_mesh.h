@@ -177,8 +177,11 @@ public:
   long long int selectVertex();
 
   // === Mutate
-
-  // NOTE: these DO NOT automatically recompute der
+  // Update vertex positions; vertex count must stay the same.
+  // There is no way to update the counts/connectivity of an existing SurfaceMesh, you have to create a new mesh
+  // (which is still decently efficient to do for most use-cases).
+  // Alternatviely, see the SimpleTriangleMesh structure, which supports very fast updates of both vertex positions and
+  // connectivity.
   template <class V>
   void updateVertexPositions(const V& newPositions);
   template <class V>
