@@ -170,10 +170,7 @@ CurveNetwork* registerCurveNetworkLoop2D(std::string name, const P& nodes) {
 template <class V>
 void CurveNetwork::updateNodePositions(const V& newPositions) {
   validateSize(newPositions, nNodes(), "newPositions");
-  auto d = standardizeVectorArray<glm::vec3, 3>(newPositions);
-  nodePositions.resize(d.size());
-  nodePositions.setDataHost(d);
-  nodePositions.markHostBufferUpdated();
+  nodePositions.setDataHost(standardizeVectorArray<glm::vec3, 3>(newPositions));
 }
 
 
