@@ -344,10 +344,7 @@ template <typename QuantityT>
 template <class T>
 void TangentVectorQuantity<QuantityT>::updateData(const T& newVectors) {
   validateSize(newVectors, this->tangentVectors.size(), "tangent vector quantity " + this->quantity.name);
-  auto d = standardizeVectorArray<glm::vec2, 2>(newVectors);
-  this->tangentVectors.resize(d.size());
-  this->tangentVectors.setDataHost(d);
-  this->tangentVectors.markHostBufferUpdated();
+  this->tangentVectors.setDataHost(standardizeVectorArray<glm::vec2, 2>(newVectors));
   this->updateMaxLength();
 }
 

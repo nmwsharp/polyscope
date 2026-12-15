@@ -100,7 +100,6 @@ void SurfaceParameterizationQuantity::setIslandLabels(const V& newIslandLabels) 
   validateSize(newIslandLabels, this->nFaces(), "scalar quantity " + quantity.name);
   islandLabels.resize(this->nFaces());
   islandLabels.setDataHost(standardizeArray<float, V>(newIslandLabels));
-  islandLabels.markHostBufferUpdated();
   islandLabelsPopulated = true;
 }
 
