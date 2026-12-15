@@ -2399,15 +2399,33 @@ void MockGLEngine::populateDefaultShadersAndRules() {
 
 void MockGLEngine::gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src,
                                                 std::shared_ptr<AttributeBuffer> indices,
-                                                std::shared_ptr<AttributeBuffer> dst, size_t nIndices) {
+                                                std::shared_ptr<AttributeBuffer> dst, size_t nIndices,
+                                                uint32_t indexStride, uint32_t indexOffset) {
   if (!src || !indices || !dst) {
     exception("gatherIndexedAttributeBuffer(): null buffer");
   }
   if (src->getType() != dst->getType() || src->getArrayCount() != dst->getArrayCount()) {
     exception("gatherIndexedAttributeBuffer(): src and dst attribute buffers must have matching type and array count");
   }
-  if (indices->getType() != RenderDataType::UInt || indices->getArrayCount() != 1) {
-    exception("gatherIndexedAttributeBuffer(): index buffer must have type UInt and arrayCount 1");
+  uint32_t indexComps = 0;
+  switch (indices->getType()) {
+  case RenderDataType::UInt:
+    indexComps = 1;
+    break;
+  case RenderDataType::Vector2UInt:
+    indexComps = 2;
+    break;
+  case RenderDataType::Vector3UInt:
+    indexComps = 3;
+    break;
+  case RenderDataType::Vector4UInt:
+    indexComps = 4;
+    break;
+  default:
+    break;
+  }
+  if (indexComps == 0 || indices->getArrayCount() != 1 || indexStride != indexComps || indexOffset >= indexStride) {
+    exception("gatherIndexedAttributeBuffer(): incompatible index buffer type or stride/offset");
   }
   if (!dst->isSet() || dst->getBufferSize() < nIndices) {
     dst->setBufferSize(nIndices);
@@ -2437,10 +2455,10 @@ void MockGLEngine::averageIndexedCSRVec3(std::shared_ptr<AttributeBuffer> src, s
   }
 }
 
-void MockGLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
-                                           std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
-                                           size_t count) {
-  if (!src || !indsA || !indsB || !dst) {
+void MockGLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src,
+                                           std::shared_ptr<AttributeBuffer> indexPairs,
+                                           std::shared_ptr<AttributeBuffer> dst, size_t count) {
+  if (!src || !indexPairs || !dst) {
     exception("averageIndexedPairsVec3(): null buffer");
   }
   if (!dst->isSet() || dst->getBufferSize() < count) {
@@ -2448,10 +2466,10 @@ void MockGLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src,
   }
 }
 
-void MockGLEngine::fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step,
-                                  uint32_t mod) {
+void MockGLEngine::fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t count, glm::uvec2 start,
+                                   glm::uvec2 step, glm::uvec2 mod) {
   if (!dst) {
-    exception("fillLinearUInt(): null buffer");
+    exception("fillLinearUVec2(): null buffer");
   }
   if (!dst->isSet() || dst->getBufferSize() < count) {
     dst->setBufferSize(count);

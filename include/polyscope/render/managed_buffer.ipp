@@ -8,16 +8,6 @@ namespace render {
 // === Inlined ManagedBuffer<T> accessors ===
 
 template <typename T>
-inline size_t ManagedBuffer<T>::size() const {
-  return currentSize;
-}
-
-template <typename T>
-inline size_t ManagedBuffer<T>::capacity() const {
-  return managedCapacity;
-}
-
-template <typename T>
 inline DeviceBufferType ManagedBuffer<T>::getDeviceBufferType() const {
   return deviceBufferType;
 }

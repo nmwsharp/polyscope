@@ -23,26 +23,23 @@ CurveNetwork::CurveNetwork(std::string name, std::vector<glm::vec3> nodes_, std:
     : // clang-format off
       Structure(name, typeName()),
       nodePositions(this, uniquePrefix() + "nodePositions", std::move(nodes_)),
-      edgeTailInds(this, uniquePrefix() + "edgeTailInds"),
-      edgeTipInds(this, uniquePrefix() + "edgeTipInds"),
+      edgeInds(this, uniquePrefix() + "edgeInds"),
       edgeCenters(this, uniquePrefix() + "edgeCenters", std::bind(&CurveNetwork::computeEdgeCenters, this),
-                  {&nodePositions, &edgeTailInds, &edgeTipInds}),
-      edgeTailPositions(this, uniquePrefix() + "edgeTailPositions", render::gatherFrom(nodePositions, edgeTailInds)),
-      edgeTipPositions(this, uniquePrefix() + "edgeTipPositions", render::gatherFrom(nodePositions, edgeTipInds)),
+                  {&nodePositions, &edgeInds}),
+      edgeTailPositions(this, uniquePrefix() + "edgeTailPositions", render::gatherFrom(nodePositions, edgeInds, 0)),
+      edgeTipPositions(this, uniquePrefix() + "edgeTipPositions", render::gatherFrom(nodePositions, edgeInds, 1)),
       color(uniquePrefix() + "#color", getNextUniqueColor()),
       radius(uniquePrefix() + "#radius", relativeValue(0.005)),
       material(uniquePrefix() + "#material", "clay")
 // clang-format on
 {
   nodePositions.setAllowResize(true);
-  edgeTailInds.setAllowResize(true);
-  edgeTipInds.setAllowResize(true);
+  edgeInds.setAllowResize(true);
   auto onSizeChanged = [this](bool sizeChanged) {
     if (sizeChanged) resetSelectionIfStructure(this);
   };
   nodePositions.addDataChangedCallback(onSizeChanged);
-  edgeTailInds.addDataChangedCallback(onSizeChanged);
-  edgeTipInds.addDataChangedCallback(onSizeChanged);
+  edgeInds.addDataChangedCallback(onSizeChanged);
 
   nodePositions.checkInvalidValues();
 
@@ -55,8 +52,7 @@ void CurveNetwork::updateEdgesHost(const std::vector<std::array<size_t, 2>>& edg
   size_t nE = edges_.size();
   size_t maxInd = nodePositions.size();
 
-  std::vector<uint32_t> tails(nE);
-  std::vector<uint32_t> tips(nE);
+  std::vector<glm::uvec2> edgePairs(nE);
   nodeDegrees.assign(maxInd, 0);
 
   for (size_t iE = 0; iE < nE; iE++) {
@@ -70,44 +66,34 @@ void CurveNetwork::updateEdgesHost(const std::vector<std::array<size_t, 2>>& edg
                 " nodes.");
     }
 
-    tails[iE] = static_cast<uint32_t>(nA);
-    tips[iE] = static_cast<uint32_t>(nB);
+    edgePairs[iE] = glm::uvec2{static_cast<uint32_t>(nA), static_cast<uint32_t>(nB)};
     nodeDegrees[nA]++;
     nodeDegrees[nB]++;
   }
 
-  edgeTailInds.resize(nE);
-  edgeTailInds.setDataHost(tails);
-  edgeTipInds.resize(nE);
-  edgeTipInds.setDataHost(tips);
+  edgeInds.resize(nE);
+  edgeInds.setDataHost(edgePairs);
 }
 
 void CurveNetwork::reserveCurveNetworkCapacity(size_t nNodesCap, size_t nEdgesCap) {
   nodePositions.setCapacity(nNodesCap);
-  edgeTailInds.setCapacity(nEdgesCap);
-  edgeTipInds.setCapacity(nEdgesCap);
+  edgeInds.setCapacity(nEdgesCap);
 }
 
 void CurveNetwork::setEdgesLine() {
   size_t nN = nNodes();
   size_t nE = (nN >= 2) ? (nN - 1) : 0;
-  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBufferForOverwrite(nE);
-  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBufferForOverwrite(nE);
-  render::engine->fillLinearUInt(tailBuf, nE, 0, 1, 0);
-  render::engine->fillLinearUInt(tipBuf, nE, 1, 1, 0);
-  edgeTailInds.markDeviceBufferUpdated();
-  edgeTipInds.markDeviceBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> edgeBuf = edgeInds.getRenderAttributeBufferForOverwrite(nE);
+  render::engine->fillLinearUVec2(edgeBuf, nE, {0, 1}, {1, 1}, {0, 0});
+  edgeInds.markDeviceBufferUpdated();
 }
 
 void CurveNetwork::setEdgesLoop() {
   size_t nN = nNodes();
   size_t nE = nN;
-  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBufferForOverwrite(nE);
-  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBufferForOverwrite(nE);
-  render::engine->fillLinearUInt(tailBuf, nE, 0, 1, 0);
-  render::engine->fillLinearUInt(tipBuf, nE, 1, 1, static_cast<uint32_t>(nN));
-  edgeTailInds.markDeviceBufferUpdated();
-  edgeTipInds.markDeviceBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> edgeBuf = edgeInds.getRenderAttributeBufferForOverwrite(nE);
+  render::engine->fillLinearUVec2(edgeBuf, nE, {0, 1}, {1, 1}, {0, static_cast<uint32_t>(nN)});
+  edgeInds.markDeviceBufferUpdated();
 }
 
 void CurveNetwork::setEdgesSegments() {
@@ -117,19 +103,12 @@ void CurveNetwork::setEdgesSegments() {
               std::to_string(nN) + ")");
   }
   size_t nE = nN / 2;
-  std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBufferForOverwrite(nE);
-  std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBufferForOverwrite(nE);
-  render::engine->fillLinearUInt(tailBuf, nE, 0, 2, 0);
-  render::engine->fillLinearUInt(tipBuf, nE, 1, 2, 0);
-  edgeTailInds.markDeviceBufferUpdated();
-  edgeTipInds.markDeviceBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> edgeBuf = edgeInds.getRenderAttributeBufferForOverwrite(nE);
+  render::engine->fillLinearUVec2(edgeBuf, nE, {0, 1}, {2, 2}, {0, 0});
+  edgeInds.markDeviceBufferUpdated();
 }
 
 void CurveNetwork::checkAllQuantitySizesMatch() {
-  if (edgeTailInds.size() != edgeTipInds.size()) {
-    exception("CurveNetwork [" + name + "] edgeTailInds (" + std::to_string(edgeTailInds.size()) +
-              ") and edgeTipInds (" + std::to_string(edgeTipInds.size()) + ") have mismatched sizes");
-  }
   for (auto& x : quantities) {
     static_cast<CurveNetworkQuantity*>(x.second.get())->checkQuantitySizeMatchesParentStructure();
   }
@@ -382,15 +361,14 @@ void CurveNetwork::preparePick() {
     edgePickProgram =
         render::engine->requestShader("RAYCAST_CYLINDER", addCurveNetworkEdgeRules({"CYLINDER_PROPAGATE_PICK"}),
                                       render::ShaderReplacementDefaults::Pick);
-    edgePickProgram->setAttribute("a_tailInd", edgeTailInds);
-    edgePickProgram->setAttribute("a_tipInd", edgeTipInds);
+    edgePickProgram->setAttribute("a_edgeInds", edgeInds);
     fillEdgeGeometryBuffers(*edgePickProgram);
   }
 
   // Ensure pick index range covers all nodes and edges (allocate for capacity to avoid frequent reallocs)
   size_t totalPickElements = nNodes() + nEdges();
   if (totalPickElements > pickRangeSize) {
-    pickRangeSize = nodePositions.capacity() + edgeTailInds.capacity();
+    pickRangeSize = nodePositions.capacity() + edgeInds.capacity();
     pickStart = pick::requestPickBufferRange(this, pickRangeSize);
   }
 }
@@ -447,9 +425,8 @@ void CurveNetwork::computeEdgeCenters() {
   std::shared_ptr<render::AttributeBuffer> dstBuf = edgeCenters.getRenderAttributeBufferForOverwrite(nE);
   if (nE > 0) {
     std::shared_ptr<render::AttributeBuffer> posBuf = nodePositions.getRenderAttributeBuffer();
-    std::shared_ptr<render::AttributeBuffer> tailBuf = edgeTailInds.getRenderAttributeBuffer();
-    std::shared_ptr<render::AttributeBuffer> tipBuf = edgeTipInds.getRenderAttributeBuffer();
-    render::engine->averageIndexedPairsVec3(posBuf, tailBuf, tipBuf, dstBuf, nE);
+    std::shared_ptr<render::AttributeBuffer> edgeBuf = edgeInds.getRenderAttributeBuffer();
+    render::engine->averageIndexedPairsVec3(posBuf, edgeBuf, dstBuf, nE);
   }
   edgeCenters.markDeviceBufferUpdated();
 }
@@ -507,9 +484,8 @@ void CurveNetwork::buildEdgePickUI(const CurveNetworkPickResult& result) {
 
   ImGui::TextUnformatted(("edge #" + std::to_string(edgeInd) + "  ").c_str());
   ImGui::SameLine();
-  int32_t n0 = edgeTailInds.getValue(edgeInd);
-  int32_t n1 = edgeTipInds.getValue(edgeInd);
-  ImGui::Text("  %d -- %d     t_select = %.4f", n0, n1, result.tEdge);
+  glm::uvec2 e = edgeInds.getValue(edgeInd);
+  ImGui::Text("  %u -- %u     t_select = %.4f", e.x, e.y, result.tEdge);
 
   ImGui::Spacing();
   ImGui::Spacing();
@@ -650,10 +626,9 @@ CurveNetworkPickResult CurveNetwork::interpretPickResult(const PickResult& rawRe
     result.index = rawResult.localIndex - nNodes();
 
     // compute the t \in [0,1] along the edge
-    int32_t iStart = edgeTailInds.getValue(result.index);
-    int32_t iEnd = edgeTipInds.getValue(result.index);
-    glm::vec3 pStart = nodePositions.getValue(iStart);
-    glm::vec3 pEnd = nodePositions.getValue(iEnd);
+    glm::uvec2 e = edgeInds.getValue(result.index);
+    glm::vec3 pStart = nodePositions.getValue(e.x);
+    glm::vec3 pEnd = nodePositions.getValue(e.y);
     result.tEdge = computeTValAlongLine(worldToObjectPosition(rawResult.position), pStart, pEnd);
   } else {
     exception("Bad pick index in curve network");

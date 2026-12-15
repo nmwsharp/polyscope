@@ -481,7 +481,8 @@ public:
 
   // === On-device compute helpers
   void gatherIndexedAttributeBuffer(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indices,
-                                    std::shared_ptr<AttributeBuffer> dst, size_t nIndices) override;
+                                    std::shared_ptr<AttributeBuffer> dst, size_t nIndices, uint32_t indexStride = 1,
+                                    uint32_t indexOffset = 0) override;
 
   void computePolygonNormalsCSR(std::shared_ptr<AttributeBuffer> positions, std::shared_ptr<AttributeBuffer> starts,
                                 std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dstNormals,
@@ -491,11 +492,11 @@ public:
                              std::shared_ptr<AttributeBuffer> entries, std::shared_ptr<AttributeBuffer> dst,
                              size_t count) override;
 
-  void averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
-                               std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
-                               size_t count) override;
-  void fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step = 1,
-                      uint32_t mod = 0) override;
+  void averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indexPairs,
+                               std::shared_ptr<AttributeBuffer> dst, size_t count) override;
+
+  void fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t count, glm::uvec2 start,
+                       glm::uvec2 step = glm::uvec2{1, 1}, glm::uvec2 mod = glm::uvec2{0, 0}) override;
 
 protected:
   // Helpers
