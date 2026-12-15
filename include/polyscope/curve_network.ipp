@@ -40,13 +40,8 @@ template <class P>
 CurveNetwork* registerCurveNetworkLine(std::string name, const P& nodes) {
   checkInitialized();
 
-  std::vector<std::array<size_t, 2>> edges;
-  size_t N = adaptorF_size(nodes);
-  for (size_t iE = 1; iE < N; iE++) {
-    edges.push_back({iE - 1, iE});
-  }
-
-  CurveNetwork* s = new CurveNetwork(name, standardizeVectorArray<glm::vec3, 3>(nodes), edges);
+  CurveNetwork* s = new CurveNetwork(name, standardizeVectorArray<glm::vec3, 3>(nodes), {});
+  s->setEdgesLine();
   bool success = registerStructure(s);
   if (!success) {
     safeDelete(s);
@@ -57,22 +52,11 @@ template <class P>
 CurveNetwork* registerCurveNetworkLine2D(std::string name, const P& nodes) {
   checkInitialized();
 
-  std::vector<std::array<size_t, 2>> edges;
-  size_t N = adaptorF_size(nodes);
-  for (size_t iE = 1; iE < N; iE++) {
-    edges.push_back({iE - 1, iE});
-  }
   std::vector<glm::vec3> points3D(standardizeVectorArray<glm::vec3, 2>(nodes));
   for (auto& v : points3D) {
     v.z = 0.;
   }
-
-  CurveNetwork* s = new CurveNetwork(name, points3D, edges);
-  bool success = registerStructure(s);
-  if (!success) {
-    safeDelete(s);
-  }
-  return s;
+  return registerCurveNetworkLine(name, points3D);
 }
 
 
@@ -80,18 +64,13 @@ template <class P>
 CurveNetwork* registerCurveNetworkSegments(std::string name, const P& nodes) {
   checkInitialized();
 
-  std::vector<std::array<size_t, 2>> edges;
   size_t N = adaptorF_size(nodes);
-
   if (N % 2 != 0) {
     exception("registerCurveNetworkSegments should have an even number of nodes");
   }
 
-  for (size_t iE = 0; iE < N; iE += 2) {
-    edges.push_back({iE, iE + 1});
-  }
-
-  CurveNetwork* s = new CurveNetwork(name, standardizeVectorArray<glm::vec3, 3>(nodes), edges);
+  CurveNetwork* s = new CurveNetwork(name, standardizeVectorArray<glm::vec3, 3>(nodes), {});
+  s->setEdgesSegments();
   bool success = registerStructure(s);
   if (!success) {
     safeDelete(s);
@@ -102,28 +81,16 @@ template <class P>
 CurveNetwork* registerCurveNetworkSegments2D(std::string name, const P& nodes) {
   checkInitialized();
 
-  std::vector<std::array<size_t, 2>> edges;
   size_t N = adaptorF_size(nodes);
-
   if (N % 2 != 0) {
     exception("registerCurveNetworkSegments2D should have an even number of nodes");
-  }
-
-  for (size_t iE = 0; iE < N; iE += 2) {
-    edges.push_back({iE, iE + 1});
   }
 
   std::vector<glm::vec3> points3D(standardizeVectorArray<glm::vec3, 2>(nodes));
   for (auto& v : points3D) {
     v.z = 0.;
   }
-
-  CurveNetwork* s = new CurveNetwork(name, points3D, edges);
-  bool success = registerStructure(s);
-  if (!success) {
-    safeDelete(s);
-  }
-  return s;
+  return registerCurveNetworkSegments(name, points3D);
 }
 
 // Shorthand to add curve from a loop of points
@@ -131,13 +98,8 @@ template <class P>
 CurveNetwork* registerCurveNetworkLoop(std::string name, const P& nodes) {
   checkInitialized();
 
-  std::vector<std::array<size_t, 2>> edges;
-  size_t N = adaptorF_size(nodes);
-  for (size_t iE = 0; iE < N; iE++) {
-    edges.push_back({iE, (iE + 1) % N});
-  }
-
-  CurveNetwork* s = new CurveNetwork(name, standardizeVectorArray<glm::vec3, 3>(nodes), edges);
+  CurveNetwork* s = new CurveNetwork(name, standardizeVectorArray<glm::vec3, 3>(nodes), {});
+  s->setEdgesLoop();
   bool success = registerStructure(s);
   if (!success) {
     safeDelete(s);
@@ -148,22 +110,11 @@ template <class P>
 CurveNetwork* registerCurveNetworkLoop2D(std::string name, const P& nodes) {
   checkInitialized();
 
-  std::vector<std::array<size_t, 2>> edges;
-  size_t N = adaptorF_size(nodes);
-  for (size_t iE = 0; iE < N; iE++) {
-    edges.push_back({iE, (iE + 1) % N});
-  }
   std::vector<glm::vec3> points3D(standardizeVectorArray<glm::vec3, 2>(nodes));
   for (auto& v : points3D) {
     v.z = 0.;
   }
-
-  CurveNetwork* s = new CurveNetwork(name, points3D, edges);
-  bool success = registerStructure(s);
-  if (!success) {
-    safeDelete(s);
-  }
-  return s;
+  return registerCurveNetworkLoop(name, points3D);
 }
 
 
@@ -214,6 +165,67 @@ void CurveNetwork::updateCurveNetwork2D(const P& newNodes2D, const E& newEdges) 
     v.z = 0.;
   }
   updateCurveNetwork(nodes3D, newEdges);
+}
+
+template <class P>
+void CurveNetwork::updateCurveNetworkLine(const P& newNodes) {
+  auto nodesStd = standardizeVectorArray<glm::vec3, 3>(newNodes);
+  nodePositions.resize(nodesStd.size());
+  nodePositions.setDataHost(nodesStd);
+  setEdgesLine();
+}
+
+template <class P>
+void CurveNetwork::updateCurveNetworkLine2D(const P& newNodes2D) {
+  std::vector<glm::vec3> nodes3D = standardizeVectorArray<glm::vec3, 2>(newNodes2D);
+  for (glm::vec3& v : nodes3D) {
+    v.z = 0.;
+  }
+  updateCurveNetworkLine(nodes3D);
+}
+
+template <class P>
+void CurveNetwork::updateCurveNetworkLoop(const P& newNodes) {
+  auto nodesStd = standardizeVectorArray<glm::vec3, 3>(newNodes);
+  nodePositions.resize(nodesStd.size());
+  nodePositions.setDataHost(nodesStd);
+  setEdgesLoop();
+}
+
+template <class P>
+void CurveNetwork::updateCurveNetworkLoop2D(const P& newNodes2D) {
+  std::vector<glm::vec3> nodes3D = standardizeVectorArray<glm::vec3, 2>(newNodes2D);
+  for (glm::vec3& v : nodes3D) {
+    v.z = 0.;
+  }
+  updateCurveNetworkLoop(nodes3D);
+}
+
+template <class P>
+void CurveNetwork::updateCurveNetworkSegments(const P& newNodes) {
+  size_t nN = adaptorF_size(newNodes);
+  if (nN % 2 != 0) {
+    exception("CurveNetwork [" + name + "] updateCurveNetworkSegments() requires an even number of nodes (got " +
+              std::to_string(nN) + ")");
+  }
+  auto nodesStd = standardizeVectorArray<glm::vec3, 3>(newNodes);
+  nodePositions.resize(nodesStd.size());
+  nodePositions.setDataHost(nodesStd);
+  setEdgesSegments();
+}
+
+template <class P>
+void CurveNetwork::updateCurveNetworkSegments2D(const P& newNodes2D) {
+  size_t nN = adaptorF_size(newNodes2D);
+  if (nN % 2 != 0) {
+    exception("CurveNetwork [" + name + "] updateCurveNetworkSegments2D() requires an even number of nodes (got " +
+              std::to_string(nN) + ")");
+  }
+  std::vector<glm::vec3> nodes3D = standardizeVectorArray<glm::vec3, 2>(newNodes2D);
+  for (glm::vec3& v : nodes3D) {
+    v.z = 0.;
+  }
+  updateCurveNetworkSegments(nodes3D);
 }
 
 // Shorthand to get a curve network from polyscope

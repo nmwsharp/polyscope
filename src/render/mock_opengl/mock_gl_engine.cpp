@@ -2448,6 +2448,16 @@ void MockGLEngine::averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src,
   }
 }
 
+void MockGLEngine::fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step,
+                                  uint32_t mod) {
+  if (!dst) {
+    exception("fillLinearUInt(): null buffer");
+  }
+  if (!dst->isSet() || dst->getBufferSize() < count) {
+    dst->setBufferSize(count);
+  }
+}
+
 void MockGLEngine::freeAllOwnedResources() {
 
   registeredShaderPrograms.clear();

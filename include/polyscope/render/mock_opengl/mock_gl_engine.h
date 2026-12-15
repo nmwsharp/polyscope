@@ -494,6 +494,8 @@ public:
   void averageIndexedPairsVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> indsA,
                                std::shared_ptr<AttributeBuffer> indsB, std::shared_ptr<AttributeBuffer> dst,
                                size_t count) override;
+  void fillLinearUInt(std::shared_ptr<AttributeBuffer> dst, size_t count, uint32_t start, uint32_t step = 1,
+                      uint32_t mod = 0) override;
 
 protected:
   // Helpers
