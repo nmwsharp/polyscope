@@ -18,6 +18,9 @@ public:
   virtual void buildCellInfoGUI(size_t cellInd);
   virtual void buildNodeInfoGUI(size_t nodeInd);
 
+  // Verify that this quantity's element count matches the parent grid (throws if mismatched)
+  virtual void checkQuantitySizeMatchesParentStructure() = 0;
+
   SparseVolumeGrid& parent; // shadows and hides the generic member in Quantity
 };
 

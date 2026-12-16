@@ -38,6 +38,7 @@ public:
 
   virtual void createProgram() override;
   virtual void buildCellInfoGUI(size_t cellInd) override;
+  virtual void checkQuantitySizeMatchesParentStructure() override;
 };
 
 
@@ -53,9 +54,17 @@ public:
 
   virtual void createProgram() override;
   virtual void buildNodeInfoGUI(size_t nodeInd) override;
+  virtual void checkQuantitySizeMatchesParentStructure() override;
   bool getNodeIndicesAreCanonical() const { return nodeIndicesAreCanonical; }
 
+  // 1-arg updateData(colors) expects colors in canonical node order; 2-arg updateData(nodeIndices, colors)
+  // canonicalizes arbitrary-order node data on host.
+  using ColorQuantity<SparseVolumeGridColorQuantity>::updateData;
+  template <class TI, class TC>
+  void updateData(const TI& nodeIndices, const TC& nodeColors);
+
 protected:
+  void updateDataImpl(const std::vector<glm::ivec3>& nodeIndices, const std::vector<glm::vec3>& nodeColors);
   bool nodeIndicesAreCanonical; // true if user-provided indices matched canonical order exactly (set by constructor)
 
   // Transient gathered buffers for rendering (one per cube corner)
@@ -63,3 +72,5 @@ protected:
 };
 
 } // namespace polyscope
+
+#include "polyscope/sparse_volume_grid_color_quantity.ipp"

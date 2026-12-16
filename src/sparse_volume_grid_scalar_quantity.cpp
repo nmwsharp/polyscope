@@ -13,7 +13,8 @@ namespace polyscope {
 SparseVolumeGridScalarQuantity::SparseVolumeGridScalarQuantity(std::string name, SparseVolumeGrid& grid,
                                                                const std::string& definedOn_,
                                                                const std::vector<float>& values_, DataType dataType_)
-    : SparseVolumeGridQuantity(name, grid, true), ScalarQuantity(*this, values_, dataType_), definedOn(definedOn_) {}
+    : SparseVolumeGridQuantity(name, grid, true), ScalarQuantity(*this, values_, dataType_, /*allowSizeUpdates=*/true),
+      definedOn(definedOn_) {}
 
 void SparseVolumeGridScalarQuantity::draw() {
   if (!isEnabled()) return;
@@ -89,6 +90,13 @@ void SparseVolumeGridCellScalarQuantity::buildCellInfoGUI(size_t cellInd) {
   ImGui::NextColumn();
 }
 
+void SparseVolumeGridCellScalarQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (values.size() != parent.nCells()) {
+    exception("SparseVolumeGrid scalar quantity '" + name + "' has " + std::to_string(values.size()) +
+              " values but parent sparse volume grid has " + std::to_string(parent.nCells()) + " cells");
+  }
+}
+
 // ========================================================
 // ==========            Node Scalar             ==========
 // ========================================================
@@ -104,8 +112,8 @@ SparseVolumeGridNodeScalarQuantity::SparseVolumeGridNodeScalarQuantity(std::stri
           name, grid, "node", grid.canonicalizeNodeValueArray(name, nodeIndices, nodeValues, nodeIndicesAreCanonical),
           dataType_) {
   for (int c = 0; c < 8; c++) {
-    cornerValues[c].reset(new render::ManagedBuffer<float>(
-        this, uniquePrefix() + "cornerValues" + std::to_string(c), render::gatherFrom(values, parent.cornerNodeInds[c])));
+    cornerValues[c].reset(new render::ManagedBuffer<float>(this, uniquePrefix() + "cornerValues" + std::to_string(c),
+                                                           render::gatherFrom(values, parent.cornerNodeInds[c])));
   }
 }
 
@@ -136,5 +144,20 @@ void SparseVolumeGridNodeScalarQuantity::buildNodeInfoGUI(size_t nodeInd) {
   ImGui::NextColumn();
   ImGui::Text("%g", values.getValue(nodeInd));
   ImGui::NextColumn();
+}
+
+void SparseVolumeGridNodeScalarQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (values.size() != parent.nNodes()) {
+    exception("SparseVolumeGrid node scalar quantity '" + name + "' has " + std::to_string(values.size()) +
+              " values but parent sparse volume grid has " + std::to_string(parent.nNodes()) + " nodes");
+  }
+}
+
+void SparseVolumeGridNodeScalarQuantity::updateDataImpl(const std::vector<glm::ivec3>& nodeIndices,
+                                                        const std::vector<float>& nodeValues) {
+  std::vector<float> canonical =
+      parent.canonicalizeNodeValueArray(name, nodeIndices, nodeValues, nodeIndicesAreCanonical);
+  values.resize(canonical.size());
+  values.setDataHost(canonical);
 }
 } // namespace polyscope

@@ -242,6 +242,7 @@ public:
   // setCapacity() first if needed. Does not change capacity. Marks any allocated device buffers
   // as needing lazy sync on the next draw, and triggers a redraw. Prefer this over setHostValue()
   // for bulk writes.
+  // TODO add lower-level pointer-size version
   void setDataHost(const std::vector<T>& newData);
 
   // Returns a full copy of the host data, populating it from device if needed.

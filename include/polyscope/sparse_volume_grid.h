@@ -60,23 +60,37 @@ public:
   static const std::string structureTypeName;
 
   // === Geometry members
-  render::ManagedBuffer<glm::vec3> cellPositions;
   render::ManagedBuffer<glm::ivec3> cellIndices;
+  render::ManagedBuffer<glm::vec3> cellPositions;
 
   // === Grid info
   uint64_t nCells() const;
   glm::vec3 getOrigin() const;
   glm::vec3 getGridCellWidth() const;
-  const std::vector<glm::ivec3>& getOccupiedCells() const;
+  std::vector<glm::ivec3> getOccupiedCells();
+
+  // === Mutate
+
+  // Update the set of occupied cells; the number of cells may change.
+  // If any cell/node quantities are attached, their data should also be updated to match the new counts before drawing.
+  // This update will be quite fast if you use _only_ cells (no node quantites, node queries, nNodes(), etc). Once
+  // nodes are enabled, each update requires some moderate recomputation to rebuild node indices, though even that is
+  // still pretty fast.
+  template <class T>
+  void updateOccupiedCells(const T& newOccupiedCells);
+
+  // Reserve capacity for future updateOccupiedCells() calls to avoid reallocations (optional; does not change size).
+  void reserveCellCapacity(size_t newCapacity);
 
   // === Node-valued data helpers
+
   // All lazily computed on first access.
 
   // Corner-to-node index buffers (one per corner, indexed by cell)
   // Corner c = dx*4 + dy*2 + dz maps cell[i] -> index in canonical node order
   render::ManagedBuffer<uint32_t> cornerNodeInds[8];
 
-  uint64_t nNodes(); // NOTE: not populated until nodes are enabled (use ensureHaveCornerNodeIndices() to force this)
+  uint64_t nNodes(); // lazily computes canonical node indices if not already built yet
   const std::vector<glm::ivec3>& getCanonicalNodeInds();
   void ensureHaveCornerNodeIndices();
 
@@ -173,9 +187,6 @@ private:
   glm::vec3 origin;
   glm::vec3 gridCellWidth;
 
-  // User-facing occupied cell indices (signed)
-  std::vector<glm::ivec3> occupiedCellsData;
-
   // Canonical sorted node indices and corner index buffers (lazily computed)
   bool haveCornerNodeIndices = false;
   std::vector<glm::ivec3> canonicalNodeIndsData;
@@ -190,14 +201,17 @@ private:
   PersistentValue<float> wireframeRadius;
   PersistentValue<glm::vec3> wireframeColor;
 
-  // Compute cell positions and GPU indices from occupiedCellsData
+  // Compute cell positions on-device from cellIndices
   void computeCellPositions();
 
-  // Compute canonical node indices and corner index buffers from occupiedCellsData
+  // Compute canonical node indices and corner index buffers from cellIndices
   void computeCornerNodeIndices();
 
   // Picking-related
+  size_t pickStart = 0;
+  size_t pickRangeSize = 0;
   bool nodesHaveBeenUsed = false;
+  void setPickUniforms(render::ShaderProgram& p);
   void buildCellInfoGUI(const SparseVolumeGridPickResult& result);
   void buildNodeInfoGUI(const SparseVolumeGridPickResult& result);
 
@@ -214,6 +228,7 @@ private:
 
   // === Helpers
   void checkForDuplicateCells();
+  void checkAllQuantitySizesMatch();
   size_t findCellFlatIndex(glm::ivec3 cellInd3);
   size_t findNodeFlatIndex(glm::ivec3 nodeInd3);
   void ensureRenderProgramPrepared();

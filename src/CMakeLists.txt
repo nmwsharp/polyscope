@@ -383,7 +383,9 @@ SET(HEADERS
   ${INCLUDE_ROOT}/sparse_volume_grid.ipp
   ${INCLUDE_ROOT}/sparse_volume_grid_quantity.h
   ${INCLUDE_ROOT}/sparse_volume_grid_scalar_quantity.h
+  ${INCLUDE_ROOT}/sparse_volume_grid_scalar_quantity.ipp
   ${INCLUDE_ROOT}/sparse_volume_grid_color_quantity.h
+  ${INCLUDE_ROOT}/sparse_volume_grid_color_quantity.ipp
   ${INCLUDE_ROOT}/weak_handle.h
 )
 

@@ -227,7 +227,8 @@ TEST_F(PolyscopeTest, SparseVolumeGridDuplicateCellsThrows) {
   cellsWithDup.push_back(d.occupiedCells[0]);
 
   // disable this for now to make debug-catching errors easier
-  // EXPECT_THROW(polyscope::registerSparseVolumeGrid("dup grid", d.origin, d.cellWidth, cellsWithDup), std::logic_error);
+  // EXPECT_THROW(polyscope::registerSparseVolumeGrid("dup grid", d.origin, d.cellWidth, cellsWithDup),
+  // std::logic_error);
 
   polyscope::removeAllStructures();
 }
@@ -349,6 +350,57 @@ TEST_F(PolyscopeTest, SparseVolumeGridBasicOptions) {
   psGrid->setRenderMode(polyscope::SparseVolumeGridRenderMode::Gridcube);
   EXPECT_EQ(psGrid->getRenderMode(), polyscope::SparseVolumeGridRenderMode::Gridcube);
   polyscope::show(3);
+
+  polyscope::removeAllStructures();
+}
+
+TEST_F(PolyscopeTest, SparseVolumeGridDynamicUpdate) {
+  std::vector<glm::ivec3> cells0 = {{0, 0, 0}, {1, 0, 0}};
+  auto* g = polyscope::registerSparseVolumeGrid("dyn sparse grid", {0.f, 0.f, 0.f}, {1.f, 1.f, 1.f}, cells0);
+  g->reserveCellCapacity(16);
+
+  auto* cs = g->addCellScalarQuantity("cs", std::vector<float>{1.f, 2.f});
+  auto* cc = g->addCellColorQuantity("cc", std::vector<glm::vec3>{{1, 0, 0}, {0, 1, 0}});
+  cs->setEnabled(true);
+  cs->reserveCapacity(16);
+  cc->reserveCapacity(16);
+
+  auto nodes0 = g->getCanonicalNodeInds();
+  auto* ns = g->addNodeScalarQuantity("ns", nodes0, std::vector<float>(nodes0.size(), 1.f));
+  auto* nc = g->addNodeColorQuantity("nc", nodes0, std::vector<glm::vec3>(nodes0.size(), {0.f, 0.f, 1.f}));
+  polyscope::show(2);
+
+  // Grow cell count
+  std::vector<glm::ivec3> cells1 = {{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {2, 1, 0}};
+  g->updateOccupiedCells(cells1);
+  EXPECT_EQ(g->nCells(), 4u);
+  EXPECT_THROW(polyscope::show(1), std::exception); // quantity sizes don't match yet
+
+  cs->updateData(std::vector<float>{1.f, 2.f, 3.f, 4.f});
+  cc->updateData(std::vector<glm::vec3>(4, {0.2f, 0.4f, 0.6f}));
+  auto nodes1 = g->getCanonicalNodeInds();
+  ns->updateData(std::vector<float>(nodes1.size(), 5.f)); // canonical 1-arg
+  std::vector<glm::ivec3> revNodes(nodes1.rbegin(), nodes1.rend());
+  nc->updateData(revNodes, std::vector<glm::vec3>(revNodes.size(), {1.f, 1.f, 0.f})); // non-canonical 2-arg
+  EXPECT_FALSE(nc->getNodeIndicesAreCanonical());
+
+  polyscope::show(2);
+  polyscope::pickAtBufferInds(glm::ivec2(40, 40));
+
+  // Wireframe mode after update
+  g->setRenderMode(polyscope::SparseVolumeGridRenderMode::Wireframe);
+  polyscope::show(2);
+  g->setRenderMode(polyscope::SparseVolumeGridRenderMode::Gridcube);
+
+  // Shrink to empty
+  g->updateOccupiedCells(std::vector<glm::ivec3>{});
+  cs->updateData(std::vector<float>{});
+  cc->updateData(std::vector<glm::vec3>{});
+  ns->updateData(std::vector<float>{});
+  nc->updateData(std::vector<glm::vec3>{});
+  EXPECT_EQ(g->nCells(), 0u);
+  EXPECT_EQ(g->nNodes(), 0u);
+  polyscope::show(2);
 
   polyscope::removeAllStructures();
 }
