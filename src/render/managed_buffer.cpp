@@ -518,30 +518,41 @@ void ManagedBuffer<T>::ensureHostBufferPopulated() {
 
 
 template <typename T>
-void ManagedBuffer<T>::setDataHost(const std::vector<T>& newData) {
+void ManagedBuffer<T>::setDataHost(const T* newData, size_t newDataSize) {
   if (deviceBufferType == DeviceBufferType::Texture2d || deviceBufferType == DeviceBufferType::Texture3d) {
-    if (newData.size() != managedCapacity)
-      exception("ManagedBuffer " + name + " setDataHost() called with data size (" + std::to_string(newData.size()) +
+    if (newDataSize != managedCapacity)
+      exception("ManagedBuffer " + name + " setDataHost() called with data size (" + std::to_string(newDataSize) +
                 ") that does not match texture size (" + std::to_string(managedCapacity) +
                 "). Call setTextureSize() first.");
-  } else if (newData.size() > managedCapacity) {
+  } else if (newDataSize > managedCapacity) {
     exception("ManagedBuffer " + name + " setDataHost() called with data that exceeds capacity (" +
-              std::to_string(newData.size()) + " > " + std::to_string(managedCapacity) +
+              std::to_string(newDataSize) + " > " + std::to_string(managedCapacity) +
               "). Call resize() or setCapacity() first.");
+  }
+  if (newDataSize > 0 && newData == nullptr) {
+    exception("ManagedBuffer " + name + " setDataHost() called with null pointer and non-zero size (" +
+              std::to_string(newDataSize) + ").");
   }
   // Restore the invariant (data may have been cleared by invalidateHostBuffer()).
   if (data.size() != managedCapacity) data.resize(managedCapacity);
-  std::copy(newData.begin(), newData.end(), data.begin());
-  bool sizeChanged = (newData.size() != currentSize);
-  currentSize = newData.size();
+  if (newDataSize > 0) {
+    std::copy(newData, newData + newDataSize, data.begin());
+  }
+  bool sizeChanged = (newDataSize != currentSize);
+  currentSize = newDataSize;
   if (deviceBufferType == DeviceBufferType::Texture1d) {
-    sizeX = static_cast<uint32_t>(newData.size());
+    sizeX = static_cast<uint32_t>(newDataSize);
   }
   hostBufferValid = true;
   deviceBufferValid = false;
   dataVersion++;
   notifyDataChanged(sizeChanged);
   requestRedraw();
+}
+
+template <typename T>
+void ManagedBuffer<T>::setDataHost(const std::vector<T>& newData) {
+  setDataHost(newData.data(), newData.size());
 }
 
 template <typename T>
