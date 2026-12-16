@@ -51,14 +51,9 @@ std::shared_ptr<TextureBuffer> generateTextureBuffer(DeviceBufferType D, Engine*
 // template <typename T, DeviceBufferType D>
 // T getTextureBufferData(TextureBuffer& buff, size_t indX, size_t indY = 0, size_t indZ = 0);
 
-// Get a range of data values from a buffer of a templated type
-// (use std::array<T>s to get arraycount repeated attributes)
-template <typename T, DeviceBufferType D>
-std::vector<T> getTextureBufferData(TextureBuffer& buff) {
-  // TODO write these specializations
-  exception("bad call"); // default implementation, should be specialized to use
-  return std::vector<T>();
-}
+// Get all data values from a texture buffer of a templated type
+template <typename T>
+std::vector<T> getTextureBufferData(TextureBuffer& buff);
 
 
 } // namespace render

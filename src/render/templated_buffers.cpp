@@ -425,6 +425,56 @@ template std::shared_ptr<TextureBuffer> generateTextureBuffer<std::array<glm::ve
 
 // clang-format on
 
+// == Readback texture buffer data
+
+template <typename T>
+std::vector<T> getTextureBufferData(TextureBuffer& buff) {
+  exception("copy-back from texture buffer is not supported for this data type");
+  return std::vector<T>();
+}
+
+template <>
+std::vector<float> getTextureBufferData<float>(TextureBuffer& buff) {
+  return buff.getDataScalar();
+}
+
+template <>
+std::vector<double> getTextureBufferData<double>(TextureBuffer& buff) {
+  std::vector<float> raw = buff.getDataScalar();
+  std::vector<double> out(raw.size());
+  for (size_t i = 0; i < raw.size(); i++) out[i] = static_cast<double>(raw[i]);
+  return out;
+}
+
+template <>
+std::vector<glm::vec2> getTextureBufferData<glm::vec2>(TextureBuffer& buff) {
+  return buff.getDataVector2();
+}
+
+template <>
+std::vector<glm::vec3> getTextureBufferData<glm::vec3>(TextureBuffer& buff) {
+  return buff.getDataVector3();
+}
+
+template <>
+std::vector<glm::vec4> getTextureBufferData<glm::vec4>(TextureBuffer& buff) {
+  return buff.getDataVector4();
+}
+
+// Explicit instantiations for remaining ManagedBuffer types
+// clang-format off
+template std::vector<int32_t>                  getTextureBufferData<int32_t                 >(TextureBuffer& buff);
+template std::vector<uint32_t>                 getTextureBufferData<uint32_t                >(TextureBuffer& buff);
+template std::vector<glm::ivec2>               getTextureBufferData<glm::ivec2              >(TextureBuffer& buff);
+template std::vector<glm::ivec3>               getTextureBufferData<glm::ivec3              >(TextureBuffer& buff);
+template std::vector<glm::ivec4>               getTextureBufferData<glm::ivec4              >(TextureBuffer& buff);
+template std::vector<glm::uvec2>               getTextureBufferData<glm::uvec2              >(TextureBuffer& buff);
+template std::vector<glm::uvec3>               getTextureBufferData<glm::uvec3              >(TextureBuffer& buff);
+template std::vector<glm::uvec4>               getTextureBufferData<glm::uvec4              >(TextureBuffer& buff);
+template std::vector<std::array<glm::vec3, 2>> getTextureBufferData<std::array<glm::vec3, 2>>(TextureBuffer& buff);
+template std::vector<std::array<glm::vec3, 3>> getTextureBufferData<std::array<glm::vec3, 3>>(TextureBuffer& buff);
+template std::vector<std::array<glm::vec3, 4>> getTextureBufferData<std::array<glm::vec3, 4>>(TextureBuffer& buff);
+// clang-format on
 
 } // namespace render
 } // namespace polyscope

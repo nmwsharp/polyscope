@@ -858,8 +858,8 @@ uint32_t GLTextureBuffer::getNativeBufferID() { return static_cast<uint32_t>(get
 std::vector<float> GLTextureBuffer::getDataScalar() {
   if (dimension(format) != 1) exception("called getDataScalar on texture which does not have a 1 dimensional format");
 
-  std::vector<float> outData;
-  outData.resize(getTotalSize());
+  std::vector<float> outData(getTotalSize());
+  if (outData.empty()) return outData;
 
   bind();
   glGetTexImage(textureType(), 0, formatF(format), GL_FLOAT, static_cast<void*>(&outData.front()));
@@ -871,8 +871,8 @@ std::vector<float> GLTextureBuffer::getDataScalar() {
 std::vector<glm::vec2> GLTextureBuffer::getDataVector2() {
   if (dimension(format) != 2) exception("called getDataVector2 on texture which does not have a 2 dimensional format");
 
-  std::vector<glm::vec2> outData;
-  outData.resize(getTotalSize());
+  std::vector<glm::vec2> outData(getTotalSize());
+  if (outData.empty()) return outData;
 
   bind();
   glGetTexImage(textureType(), 0, formatF(format), GL_FLOAT, static_cast<void*>(&outData.front()));
@@ -883,10 +883,22 @@ std::vector<glm::vec2> GLTextureBuffer::getDataVector2() {
 
 std::vector<glm::vec3> GLTextureBuffer::getDataVector3() {
   if (dimension(format) != 3) exception("called getDataVector3 on texture which does not have a 3 dimensional format");
-  exception("not implemented");
 
-  std::vector<glm::vec3> outData;
-  outData.resize(getTotalSize());
+  std::vector<glm::vec3> outData(getTotalSize());
+  if (outData.empty()) return outData;
+
+  bind();
+  glGetTexImage(textureType(), 0, formatF(format), GL_FLOAT, static_cast<void*>(&outData.front()));
+  checkGLError();
+
+  return outData;
+}
+
+std::vector<glm::vec4> GLTextureBuffer::getDataVector4() {
+  if (dimension(format) != 4) exception("called getDataVector4 on texture which does not have a 4 dimensional format");
+
+  std::vector<glm::vec4> outData(getTotalSize());
+  if (outData.empty()) return outData;
 
   bind();
   glGetTexImage(textureType(), 0, formatF(format), GL_FLOAT, static_cast<void*>(&outData.front()));

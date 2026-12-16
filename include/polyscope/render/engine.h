@@ -244,6 +244,7 @@ public:
   virtual std::vector<float> getDataScalar() = 0;
   virtual std::vector<glm::vec2> getDataVector2() = 0;
   virtual std::vector<glm::vec3> getDataVector3() = 0;
+  virtual std::vector<glm::vec4> getDataVector4() = 0;
 
   // Set texture data
   // void fillTextureData1D(std::string name, unsigned char* texData, unsigned int length);
