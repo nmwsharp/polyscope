@@ -255,6 +255,50 @@ const ShaderStageSpecification FILL_LINEAR_UVEC2_VERT_SHADER = {
       }
 )"};
 
+// Transform an ivec3 attribute buffer to vec3 via component-wise affine map:
+//   outVal[i] = u_offset + vec3(src[i]) * u_scale.
+const ShaderStageSpecification AFFINE_IVEC3_TO_VEC3_VERT_SHADER = {
+
+    // stage
+    ShaderStageType::Vertex,
+
+    // uniforms
+    {
+        {"u_scale", RenderDataType::Vector3Float},
+        {"u_offset", RenderDataType::Vector3Float},
+    },
+
+    // attributes
+    {},
+
+    // textures
+    {
+        {"t_source", ShaderTextureType::TextureBuffer},
+    },
+
+    // transform feedback outputs
+    {
+        {"outVal", RenderDataType::Vector3Float},
+    },
+
+    // source
+    R"(
+      ${ GLSL_VERSION }$
+
+      uniform isamplerBuffer t_source;
+      uniform vec3 u_scale;
+      uniform vec3 u_offset;
+      out vec3 outVal;
+
+      void main() {
+        int base = gl_VertexID * 3;
+        ivec3 v = ivec3(texelFetch(t_source, base).r,
+                        texelFetch(t_source, base + 1).r,
+                        texelFetch(t_source, base + 2).r);
+        outVal = u_offset + vec3(v) * u_scale;
+      }
+)"};
+
 } // namespace backend_openGL3
 } // namespace render
 } // namespace polyscope

@@ -13,7 +13,8 @@ namespace polyscope {
 SparseVolumeGridColorQuantity::SparseVolumeGridColorQuantity(std::string name, SparseVolumeGrid& grid,
                                                              const std::string& definedOn_,
                                                              const std::vector<glm::vec3>& colors_)
-    : SparseVolumeGridQuantity(name, grid, true), ColorQuantity(*this, colors_), definedOn(definedOn_) {}
+    : SparseVolumeGridQuantity(name, grid, true), ColorQuantity(*this, colors_, /*allowSizeUpdates=*/true),
+      definedOn(definedOn_) {}
 
 void SparseVolumeGridColorQuantity::draw() {
   if (!isEnabled()) return;
@@ -79,6 +80,13 @@ void SparseVolumeGridCellColorQuantity::buildCellInfoGUI(size_t cellInd) {
   ImGui::NextColumn();
 }
 
+void SparseVolumeGridCellColorQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (colors.size() != parent.nCells()) {
+    exception("SparseVolumeGrid color quantity '" + name + "' has " + std::to_string(colors.size()) +
+              " values but parent sparse volume grid has " + std::to_string(parent.nCells()) + " cells");
+  }
+}
+
 // ========================================================
 // ==========            Node Color              ==========
 // ========================================================
@@ -89,8 +97,9 @@ SparseVolumeGridNodeColorQuantity::SparseVolumeGridNodeColorQuantity(std::string
     : SparseVolumeGridColorQuantity(
           name, grid, "node", grid.canonicalizeNodeValueArray(name, nodeIndices, nodeColors, nodeIndicesAreCanonical)) {
   for (int c = 0; c < 8; c++) {
-    cornerColors[c].reset(new render::ManagedBuffer<glm::vec3>(
-        this, uniquePrefix() + "cornerColors" + std::to_string(c), render::gatherFrom(colors, parent.cornerNodeInds[c])));
+    cornerColors[c].reset(new render::ManagedBuffer<glm::vec3>(this,
+                                                               uniquePrefix() + "cornerColors" + std::to_string(c),
+                                                               render::gatherFrom(colors, parent.cornerNodeInds[c])));
   }
 }
 
@@ -127,5 +136,20 @@ void SparseVolumeGridNodeColorQuantity::buildNodeInfoGUI(size_t nodeInd) {
   buffer << tempColor;
   ImGui::TextUnformatted(buffer.str().c_str());
   ImGui::NextColumn();
+}
+
+void SparseVolumeGridNodeColorQuantity::checkQuantitySizeMatchesParentStructure() {
+  if (colors.size() != parent.nNodes()) {
+    exception("SparseVolumeGrid node color quantity '" + name + "' has " + std::to_string(colors.size()) +
+              " values but parent sparse volume grid has " + std::to_string(parent.nNodes()) + " nodes");
+  }
+}
+
+void SparseVolumeGridNodeColorQuantity::updateDataImpl(const std::vector<glm::ivec3>& nodeIndices,
+                                                       const std::vector<glm::vec3>& nodeColors) {
+  std::vector<glm::vec3> canonical =
+      parent.canonicalizeNodeValueArray(name, nodeIndices, nodeColors, nodeIndicesAreCanonical);
+  colors.resize(canonical.size());
+  colors.setDataHost(canonical);
 }
 } // namespace polyscope

@@ -554,6 +554,9 @@ public:
   void fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t count, glm::uvec2 start,
                        glm::uvec2 step = glm::uvec2{1, 1}, glm::uvec2 mod = glm::uvec2{0, 0}) override;
 
+  void affineIVec3ToVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> dst, size_t count,
+                         glm::vec3 scale, glm::vec3 offset) override;
+
 protected:
   // Cached currently bound GL program handle (0 = unknown / none)
   ProgramHandle boundProgramHandle = 0;

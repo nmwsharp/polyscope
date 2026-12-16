@@ -4,7 +4,7 @@
 
 namespace polyscope {
 
-inline uint64_t SparseVolumeGrid::nCells() const { return occupiedCellsData.size(); }
+inline uint64_t SparseVolumeGrid::nCells() const { return cellIndices.size(); }
 inline uint64_t SparseVolumeGrid::nNodes() {
   ensureHaveCornerNodeIndices();
   return canonicalNodeIndsData.size();
@@ -12,10 +12,17 @@ inline uint64_t SparseVolumeGrid::nNodes() {
 
 inline glm::vec3 SparseVolumeGrid::getOrigin() const { return origin; }
 inline glm::vec3 SparseVolumeGrid::getGridCellWidth() const { return gridCellWidth; }
-inline const std::vector<glm::ivec3>& SparseVolumeGrid::getOccupiedCells() const { return occupiedCellsData; }
+inline std::vector<glm::ivec3> SparseVolumeGrid::getOccupiedCells() { return cellIndices.getDataCopy(); }
 inline const std::vector<glm::ivec3>& SparseVolumeGrid::getCanonicalNodeInds() {
   ensureHaveCornerNodeIndices();
   return canonicalNodeIndsData;
+}
+
+template <class T>
+void SparseVolumeGrid::updateOccupiedCells(const T& newOccupiedCells) {
+  std::vector<glm::ivec3> d = standardizeVectorArray<glm::ivec3, 3>(newOccupiedCells);
+  cellIndices.resize(d.size());
+  cellIndices.setDataHost(d);
 }
 
 // Template registration

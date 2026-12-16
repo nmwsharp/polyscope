@@ -3125,6 +3125,7 @@ void GLEngine::populateDefaultShadersAndRules() {
   registerShaderProgram("AVERAGE_INDEXED_CSR_VEC3", {AVERAGE_INDEXED_CSR_VEC3_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("AVERAGE_INDEXED_PAIRS_VEC3", {AVERAGE_INDEXED_PAIRS_VEC3_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("FILL_LINEAR_UVEC2", {FILL_LINEAR_UVEC2_VERT_SHADER}, DrawMode::Points);
+  registerShaderProgram("AFFINE_IVEC3_TO_VEC3", {AFFINE_IVEC3_TO_VEC3_VERT_SHADER}, DrawMode::Points);
   registerShaderProgram("TRANSFORMATION_GIZMO_ROT", {TRANSFORMATION_GIZMO_ROT_VERT, TRANSFORMATION_GIZMO_ROT_FRAG}, DrawMode::Triangles);
 
   // === Load rules
@@ -3377,6 +3378,15 @@ void GLEngine::fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t coun
                                 p.setUniform("u_start", start);
                                 p.setUniform("u_step", step);
                                 p.setUniform("u_mod", mod);
+                              });
+}
+
+void GLEngine::affineIVec3ToVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> dst,
+                                 size_t count, glm::vec3 scale, glm::vec3 offset) {
+  runTransformFeedbackCompute("AFFINE_IVEC3_TO_VEC3", {{"t_source", src}}, "outVal", dst, count, count,
+                              [scale, offset](GLShaderProgram& p) {
+                                p.setUniform("u_scale", scale);
+                                p.setUniform("u_offset", offset);
                               });
 }
 

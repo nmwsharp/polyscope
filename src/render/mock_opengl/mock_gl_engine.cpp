@@ -2476,6 +2476,16 @@ void MockGLEngine::fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t 
   }
 }
 
+void MockGLEngine::affineIVec3ToVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> dst,
+                                     size_t count, glm::vec3 scale, glm::vec3 offset) {
+  if (!src || !dst) {
+    exception("affineIVec3ToVec3(): null buffer");
+  }
+  if (!dst->isSet() || dst->getBufferSize() < count) {
+    dst->setBufferSize(count);
+  }
+}
+
 void MockGLEngine::freeAllOwnedResources() {
 
   registeredShaderPrograms.clear();

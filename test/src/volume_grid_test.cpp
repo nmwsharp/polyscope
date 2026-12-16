@@ -246,3 +246,36 @@ TEST_F(PolyscopeTest, VolumeGridScalarIsosurfaceIndexing) {
     polyscope::removeAllStructures();
   }
 }
+
+TEST_F(PolyscopeTest, VolumeGridScalarUpdate) {
+  uint32_t dimX = 4, dimY = 5, dimZ = 6;
+  polyscope::VolumeGrid* psGrid =
+      polyscope::registerVolumeGrid("test grid", {dimX, dimY, dimZ}, {-1.f, -1.f, -1.f}, {1.f, 1.f, 1.f});
+
+  std::vector<float> nodeVals(psGrid->nNodes(), 1.f);
+  auto* qNode = psGrid->addNodeScalarQuantity("node scalar", nodeVals);
+  qNode->setEnabled(true);
+  qNode->setIsosurfaceVizEnabled(true);
+  polyscope::show(2);
+
+  // Update node values so the 0-level isosurface changes
+  std::vector<float> newNodeVals(psGrid->nNodes(), 1.f);
+  newNodeVals[psGrid->flattenNodeIndex({1, 2, 3})] = -1.f;
+  qNode->updateData(newNodeVals);
+  polyscope::show(2);
+  EXPECT_FLOAT_EQ(qNode->values.getValue(psGrid->flattenNodeIndex({1, 2, 3})), -1.f);
+  EXPECT_THROW(qNode->updateData(std::vector<float>(psGrid->nNodes() + 1, 0.f)), std::exception);
+
+  std::vector<float> cellVals(psGrid->nCells(), 0.5f);
+  auto* qCell = psGrid->addCellScalarQuantity("cell scalar", cellVals);
+  qCell->setEnabled(true);
+  polyscope::show(2);
+
+  std::vector<float> newCellVals(psGrid->nCells(), 2.5f);
+  qCell->updateData(newCellVals);
+  polyscope::show(2);
+  EXPECT_FLOAT_EQ(qCell->values.getValue(0), 2.5f);
+  EXPECT_THROW(qCell->updateData(std::vector<float>(psGrid->nCells() + 1, 0.f)), std::exception);
+
+  polyscope::removeAllStructures();
+}

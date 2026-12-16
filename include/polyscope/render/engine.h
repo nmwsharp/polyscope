@@ -824,6 +824,12 @@ public:
   virtual void fillLinearUVec2(std::shared_ptr<AttributeBuffer> dst, size_t count, glm::uvec2 start,
                                glm::uvec2 step = glm::uvec2{1, 1}, glm::uvec2 mod = glm::uvec2{0, 0}) = 0;
 
+  // Transform an ivec3 attribute buffer into a vec3 buffer via component-wise affine map:
+  //   dst[i] = offset + vec3(src[i]) * scale  for i in [0, count).
+  // Resizes `dst` to hold at least `count` elements if needed.
+  virtual void affineIVec3ToVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> dst,
+                                 size_t count, glm::vec3 scale, glm::vec3 offset) = 0;
+
 protected:
   // TODO Manage a cache of compiled shaders?
 

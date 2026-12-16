@@ -34,8 +34,9 @@ SparseVolumeGrid::SparseVolumeGrid(std::string name, glm::vec3 origin_, glm::vec
     : Structure(name, typeName()),
       // clang-format off
       // == managed quantities
-      cellPositions(this, uniquePrefix() + "#cellPositions", std::bind(&SparseVolumeGrid::computeCellPositions, this)),
-      cellIndices(this, uniquePrefix() + "#cellIndices", [](){/* do nothing, gets handled by computeCellPositions */}),
+      cellIndices(this, uniquePrefix() + "#cellIndices", std::move(occupiedCells)),
+      cellPositions(this, uniquePrefix() + "#cellPositions",
+                    std::bind(&SparseVolumeGrid::computeCellPositions, this), {&cellIndices}),
       cornerNodeInds{
         render::ManagedBuffer<uint32_t>(this, uniquePrefix() + "#cornerNodeInds0"),
         render::ManagedBuffer<uint32_t>(this, uniquePrefix() + "#cornerNodeInds1"),
@@ -60,10 +61,18 @@ SparseVolumeGrid::SparseVolumeGrid(std::string name, glm::vec3 origin_, glm::vec
       wireframeColor(      uniquePrefix() + "wireframeColor",    glm::vec3{0., 0., 0.})
     {
   // clang-format on
-  occupiedCellsData = std::move(occupiedCells);
+  cellIndices.setAllowResize(true);
+  cellIndices.addDataChangedCallback([this](bool sizeChanged) {
+    haveCornerNodeIndices = false;
+    wireframeNodeProgram.reset();
+    wireframeEdgeProgram.reset();
+    if (sizeChanged) resetSelectionIfStructure(this);
+  });
+  for (int c = 0; c < 8; c++) {
+    cornerNodeInds[c].setAllowResize(true);
+  }
 
   checkForDuplicateCells();
-  computeCellPositions();
 
   cullWholeElements.setPassive(true);
   updateObjectSpaceBounds();
@@ -72,7 +81,7 @@ SparseVolumeGrid::SparseVolumeGrid(std::string name, glm::vec3 origin_, glm::vec
 void SparseVolumeGrid::checkForDuplicateCells() {
 
   // sort occupied cells and check for duplicates
-  std::vector<glm::ivec3> sortedCells = occupiedCellsData;
+  std::vector<glm::ivec3> sortedCells = cellIndices.getDataCopy();
   std::sort(sortedCells.begin(), sortedCells.end(), [](const glm::ivec3& a, const glm::ivec3& b) {
     if (a.x != b.x) return a.x < b.x;
     if (a.y != b.y) return a.y < b.y;
@@ -96,20 +105,19 @@ void SparseVolumeGrid::checkForDuplicateCells() {
   }
 }
 
+void SparseVolumeGrid::reserveCellCapacity(size_t newCapacity) {
+  cellIndices.setCapacity(newCapacity);
+  cellPositions.setCapacity(newCapacity);
+}
+
 void SparseVolumeGrid::computeCellPositions() {
-  size_t n = occupiedCellsData.size();
-
-  cellPositions.resize(n);
-  cellIndices.resize(n);
-
-  for (size_t i = 0; i < n; i++) {
-    glm::ivec3 ijk = occupiedCellsData[i];
-    cellPositions.setHostValue(i, origin + (glm::vec3(ijk) + 0.5f) * gridCellWidth);
-    cellIndices.setHostValue(i, ijk);
+  size_t n = nCells();
+  std::shared_ptr<render::AttributeBuffer> dstBuf = cellPositions.getRenderAttributeBufferForOverwrite(n);
+  if (n > 0) {
+    std::shared_ptr<render::AttributeBuffer> idxBuf = cellIndices.getRenderAttributeBuffer();
+    render::engine->affineIVec3ToVec3(idxBuf, dstBuf, n, gridCellWidth, origin + 0.5f * gridCellWidth);
   }
-
-  cellPositions.markHostBufferUpdated();
-  cellIndices.markHostBufferUpdated();
+  cellPositions.markDeviceBufferUpdated();
 }
 
 
@@ -120,13 +128,14 @@ void SparseVolumeGrid::ensureHaveCornerNodeIndices() {
 }
 
 void SparseVolumeGrid::computeCornerNodeIndices() {
-  size_t n = occupiedCellsData.size();
+  cellIndices.ensureHostBufferPopulated();
+  size_t n = nCells();
 
   // Collect all node ivec3 from all cells
   std::vector<glm::ivec3> allNodes;
   allNodes.reserve(n * 8);
   for (size_t i = 0; i < n; i++) {
-    glm::ivec3 ci = occupiedCellsData[i];
+    glm::ivec3 ci = cellIndices.getHostValue(i);
     for (int dx = 0; dx < 2; dx++)
       for (int dy = 0; dy < 2; dy++)
         for (int dz = 0; dz < 2; dz++) allNodes.push_back(glm::ivec3(ci.x + dx, ci.y + dy, ci.z + dz));
@@ -157,7 +166,7 @@ void SparseVolumeGrid::computeCornerNodeIndices() {
   }
 
   for (size_t i = 0; i < n; i++) {
-    glm::ivec3 ci = occupiedCellsData[i];
+    glm::ivec3 ci = cellIndices.getHostValue(i);
     for (int dx = 0; dx < 2; dx++) {
       for (int dy = 0; dy < 2; dy++) {
         for (int dz = 0; dz < 2; dz++) {
@@ -284,9 +293,16 @@ void SparseVolumeGrid::buildCustomOptionsUI() {
 }
 
 
+void SparseVolumeGrid::checkAllQuantitySizesMatch() {
+  for (auto& x : quantities) {
+    static_cast<SparseVolumeGridQuantity*>(x.second.get())->checkQuantitySizeMatchesParentStructure();
+  }
+}
+
 void SparseVolumeGrid::draw() {
   if (!enabled.get()) return;
 
+  checkAllQuantitySizesMatch();
 
   switch (renderMode.get()) {
   case SparseVolumeGridRenderMode::Gridcube: {
@@ -367,10 +383,13 @@ void SparseVolumeGrid::drawDelayed() {
 void SparseVolumeGrid::drawPick() {
   if (!isEnabled()) return;
 
+  checkAllQuantitySizesMatch();
+
   ensurePickProgramPrepared();
 
   // Set program uniforms
   setSparseVolumeGridUniforms(*pickProgram, true);
+  setPickUniforms(*pickProgram);
 
   // Draw the actual grid
   render::engine->setBackfaceCull(true);
@@ -403,7 +422,8 @@ void SparseVolumeGrid::ensureRenderProgramPrepared() {
 void SparseVolumeGrid::buildWireframeGeometry(std::vector<glm::vec3>& nodePositionsOut,
                                               std::vector<glm::vec3>& edgeTailPositionsOut,
                                               std::vector<glm::vec3>& edgeTipPositionsOut) {
-  size_t n = occupiedCellsData.size();
+  cellIndices.ensureHostBufferPopulated();
+  size_t n = nCells();
 
   // 8 corner positions per cell, 12 edges per cell (naive, no deduplication)
   nodePositionsOut.clear();
@@ -433,7 +453,7 @@ void SparseVolumeGrid::buildWireframeGeometry(std::vector<glm::vec3>& nodePositi
   };
 
   for (size_t i = 0; i < n; i++) {
-    glm::vec3 cellOrigin = origin + glm::vec3(occupiedCellsData[i]) * gridCellWidth;
+    glm::vec3 cellOrigin = origin + glm::vec3(cellIndices.getHostValue(i)) * gridCellWidth;
 
     // Build the 8 corner positions
     glm::vec3 corners[8];
@@ -493,56 +513,56 @@ void SparseVolumeGrid::ensureWireframeProgramsPrepared() {
 }
 
 void SparseVolumeGrid::ensurePickProgramPrepared() {
-  if (pickProgram) return;
+  if (!pickProgram) {
+    // clang-format off
+    pickProgram = render::engine->requestShader(
+        "GRIDCUBE",
+        addSparseGridShaderRules({"SPHERE_PROPAGATE_PICK"}, true),
+        render::ShaderReplacementDefaults::Pick
+    );
+    // clang-format on
 
-  // Request pick indices
-  size_t pickCount = nCells();
-  size_t pickStart = pick::requestPickBufferRange(this, pickCount);
-
-  // clang-format off
-  pickProgram = render::engine->requestShader(
-      "GRIDCUBE",
-      addSparseGridShaderRules({"GRIDCUBE_PROPAGATE_ATTR_CELL_COLOR"}, true),
-      render::ShaderReplacementDefaults::Pick
-  );
-  // clang-format on
-
-  // Fill color buffer with packed point indices
-  std::vector<glm::vec3> pickColors(pickCount);
-  for (size_t i = 0; i < pickCount; i++) {
-    pickColors[i] = pick::indToVec(i + pickStart);
+    pickProgram->setAttribute("a_cellPosition", cellPositions);
+    pickProgram->setAttribute("a_cellInd", cellIndices);
   }
-  pickProgram->setAttribute("a_color", pickColors);
 
+  // Ensure pick index range covers all cells (allocate for capacity so amortized doubling avoids frequent reallocs)
+  if (nCells() > pickRangeSize) {
+    pickRangeSize = cellIndices.capacity();
+    pickStart = pick::requestPickBufferRange(this, pickRangeSize);
+  }
+}
 
-  pickProgram->setAttribute("a_cellPosition", cellPositions);
-  pickProgram->setAttribute("a_cellInd", cellIndices);
-
-  pickProgram->setDrawCount(nCells());
+void SparseVolumeGrid::setPickUniforms(render::ShaderProgram& p) {
+  // Encode pickStart as two uint uniforms for the shader's 64-bit index arithmetic.
+  // NOTE: must stay in sync with SPHERE_PROPAGATE_PICK in sphere_shaders.cpp
+  // and with pick::indToVec() / pick::bitsForPickPacking in pick.ipp.
+  p.setUniform("u_pickStartLow", static_cast<uint32_t>(pickStart & 0xFFFFFFFFull));
+  p.setUniform("u_pickStartHigh", static_cast<uint32_t>(pickStart >> 32));
 }
 
 
 void SparseVolumeGrid::updateObjectSpaceBounds() {
 
-  if (cellPositions.size() == 0) {
+  size_t n = nCells();
+  if (n == 0) {
     // no cells, degenerate bounds at origin
     objectSpaceBoundingBox = std::make_tuple(origin, origin);
     objectSpaceLengthScale = glm::length(gridCellWidth);
     return;
   }
 
-  cellPositions.ensureHostBufferPopulated();
-  glm::vec3 bboxMin = cellPositions.getHostValue(0);
-  glm::vec3 bboxMax = cellPositions.getHostValue(0);
-  for (const glm::vec3& p : cellPositions) {
-    bboxMin = glm::min(bboxMin, p);
-    bboxMax = glm::max(bboxMax, p);
+  cellIndices.ensureHostBufferPopulated();
+  glm::ivec3 minIjk = cellIndices.getHostValue(0);
+  glm::ivec3 maxIjk = minIjk;
+  for (size_t i = 1; i < n; i++) {
+    glm::ivec3 ijk = cellIndices.getHostValue(i);
+    minIjk = glm::min(minIjk, ijk);
+    maxIjk = glm::max(maxIjk, ijk);
   }
 
-  // Expand by half a cell width in each direction (positions are cell centers)
-  glm::vec3 halfCell = 0.5f * gridCellWidth;
-  bboxMin -= halfCell;
-  bboxMax += halfCell;
+  glm::vec3 bboxMin = origin + glm::vec3(minIjk) * gridCellWidth;
+  glm::vec3 bboxMax = origin + (glm::vec3(maxIjk) + 1.f) * gridCellWidth;
 
   objectSpaceBoundingBox = std::make_tuple(bboxMin, bboxMax);
   objectSpaceLengthScale = glm::length(bboxMax - bboxMin);
@@ -567,6 +587,10 @@ SparseVolumeGridPickResult SparseVolumeGrid::interpretPickResult(const PickResul
 
   if (rawResult.structure != this) {
     exception("called interpretPickResult(), but the pick result is not from this structure");
+  }
+  if (rawResult.localIndex >= nCells()) {
+    exception("SparseVolumeGrid::interpretPickResult(): pick index " + std::to_string(rawResult.localIndex) +
+              " is out of range for sparse volume grid with " + std::to_string(nCells()) + " cells");
   }
 
   SparseVolumeGridPickResult result;
@@ -623,6 +647,8 @@ SparseVolumeGridPickResult SparseVolumeGrid::interpretPickResult(const PickResul
 
 
 void SparseVolumeGrid::buildPickUI(const PickResult& rawResult) {
+
+  checkAllQuantitySizesMatch();
 
   SparseVolumeGridPickResult result = interpretPickResult(rawResult);
 
@@ -717,8 +743,10 @@ void SparseVolumeGrid::buildNodeInfoGUI(const SparseVolumeGridPickResult& result
 
 
 size_t SparseVolumeGrid::findCellFlatIndex(glm::ivec3 cellInd3) {
-  for (size_t i = 0; i < occupiedCellsData.size(); i++) {
-    if (occupiedCellsData[i] == cellInd3) return i;
+  cellIndices.ensureHostBufferPopulated();
+  size_t n = nCells();
+  for (size_t i = 0; i < n; i++) {
+    if (cellIndices.getHostValue(i) == cellInd3) return i;
   }
   return INVALID_IND_64;
 }
