@@ -238,11 +238,11 @@ public:
   T getValue(size_t indX, size_t indY, size_t indZ); // only valid for 3d texture data
 
 
-  // Copy newData into the host buffer. Errors if newData.size() > capacity() — call resize() or
+  // Copy newData into the host buffer. Errors if newSize > capacity() — call resize() or
   // setCapacity() first if needed. Does not change capacity. Marks any allocated device buffers
   // as needing lazy sync on the next draw, and triggers a redraw. Prefer this over setHostValue()
   // for bulk writes.
-  // TODO add lower-level pointer-size version
+  void setDataHost(const T* newData, size_t newDataSize);
   void setDataHost(const std::vector<T>& newData);
 
   // Returns a full copy of the host data, populating it from device if needed.
