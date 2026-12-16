@@ -250,26 +250,25 @@ ManagedBuffer<T>::ManagedBuffer(ManagedBufferRegistry* registry_, const std::str
 template <typename T>
 ManagedBuffer<T>::ManagedBuffer(ManagedBufferRegistry* registry_, const std::string& name_,
                                 GatherFromSpec<T> gatherSpec)
-    : ManagedBuffer(
-          registry_, name_,
-          // The computeFunc which does the gathering
-          [this, gatherSpec]() {
-            ManagedBuffer<T>& source = gatherSpec.source;
-            ManagedBufferBase& indices = gatherSpec.indices;
+    : ManagedBuffer(registry_, name_,
+                    // The computeFunc which does the gathering
+                    [this, gatherSpec]() {
+                      ManagedBuffer<T>& source = gatherSpec.source;
+                      ManagedBufferBase& indices = gatherSpec.indices;
 
-            // Ensure upstream source and index buffers are allocated and current on device
-            // without forcing a host readback if they are device-canonical.
-            std::shared_ptr<render::AttributeBuffer> srcBuf = source.getRenderAttributeBuffer();
-            std::shared_ptr<render::AttributeBuffer> idxBuf = indices.getRenderAttributeBuffer();
+                      // Ensure upstream source and index buffers are allocated and current on device
+                      // without forcing a host readback if they are device-canonical.
+                      std::shared_ptr<render::AttributeBuffer> srcBuf = source.getRenderAttributeBuffer();
+                      std::shared_ptr<render::AttributeBuffer> idxBuf = indices.getRenderAttributeBuffer();
 
-            // Fancy: on-device gather via transform feedback
-            size_t nIndices = indices.size();
-            std::shared_ptr<render::AttributeBuffer> dstBuf = getRenderAttributeBufferForOverwrite(nIndices);
-            render::engine->gatherIndexedAttributeBuffer(srcBuf, idxBuf, dstBuf, nIndices, gatherSpec.indexStride,
-                                                         gatherSpec.indexOffset);
-            markDeviceBufferUpdated();
-          },
-          {&gatherSpec.source, &gatherSpec.indices}) {}
+                      // Fancy: on-device gather via transform feedback
+                      size_t nIndices = indices.size();
+                      std::shared_ptr<render::AttributeBuffer> dstBuf = getRenderAttributeBufferForOverwrite(nIndices);
+                      render::engine->gatherIndexedAttributeBuffer(srcBuf, idxBuf, dstBuf, nIndices,
+                                                                   gatherSpec.indexStride, gatherSpec.indexOffset);
+                      markDeviceBufferUpdated();
+                    },
+                    {&gatherSpec.source, &gatherSpec.indices}) {}
 
 template <typename T>
 ManagedBuffer<T>::~ManagedBuffer() {
@@ -492,9 +491,12 @@ void ManagedBuffer<T>::ensureHostBufferPopulated() {
     if (deviceBufferTypeIsTexture()) {
       if (!renderTextureBuffer) exception("render buffer should be allocated but isn't");
 
-      // copy the data back from the renderBuffer
-      // TODO not implemented yet
-      exception("copy-back from texture not implemented yet");
+      // copy the data back from the texture buffer
+      std::vector<T> readback = getTextureBufferData<T>(*renderTextureBuffer);
+      data.resize(managedCapacity); // maintain invariant: data.size() == managedCapacity
+      size_t nCopy = std::min(currentSize, readback.size());
+      std::copy(readback.begin(), readback.begin() + nCopy, data.begin());
+      hostBufferValid = true;
     } else {
       // sanity check
       if (!renderAttributeBuffer) exception("render buffer should be allocated but isn't");
