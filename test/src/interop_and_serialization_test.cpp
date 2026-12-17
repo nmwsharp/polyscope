@@ -154,24 +154,24 @@ TEST_F(PolyscopeTest, ManagedBufferLazyCompute) {
   // Pull-based transitive dependency tracking (src -> mid -> leaf)
   int midCount = 0, leafCount = 0;
   polyscope::render::ManagedBuffer<float> depSrc(nullptr, "dep_src", std::vector<float>{1.f, 2.f});
-  polyscope::render::ManagedBuffer<float> depMid(
-      nullptr, "dep_mid",
-      [&]() {
-        midCount++;
-        depSrc.ensureHostBufferPopulated();
-        depMid.resize(2);
-        depMid.setDataHost({depSrc.getHostValue(0) * 10.f, depSrc.getHostValue(1) * 10.f});
-      },
-      {&depSrc});
-  polyscope::render::ManagedBuffer<float> depLeaf(
-      nullptr, "dep_leaf",
-      [&]() {
-        leafCount++;
-        depMid.ensureHostBufferPopulated();
-        depLeaf.resize(2);
-        depLeaf.setDataHost({depMid.getHostValue(0) + 1.f, depMid.getHostValue(1) + 1.f});
-      },
-      {&depMid});
+  polyscope::render::ManagedBuffer<float> depMid(nullptr, "dep_mid",
+                                                 [&]() {
+                                                   midCount++;
+                                                   depSrc.ensureHostBufferPopulated();
+                                                   depMid.resize(2);
+                                                   depMid.setDataHost(
+                                                       {depSrc.getHostValue(0) * 10.f, depSrc.getHostValue(1) * 10.f});
+                                                 },
+                                                 {&depSrc});
+  polyscope::render::ManagedBuffer<float> depLeaf(nullptr, "dep_leaf",
+                                                  [&]() {
+                                                    leafCount++;
+                                                    depMid.ensureHostBufferPopulated();
+                                                    depLeaf.resize(2);
+                                                    depLeaf.setDataHost(
+                                                        {depMid.getHostValue(0) + 1.f, depMid.getHostValue(1) + 1.f});
+                                                  },
+                                                  {&depMid});
 
   // Stays lazy when upstream changes before any access
   depSrc.setDataHost({3.f, 4.f});
