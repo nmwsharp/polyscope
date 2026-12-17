@@ -34,6 +34,9 @@ TEST_F(PolyscopeTest, FloatingImageTest) {
     polyscope::show(3);
     im->setIsolineStyle(polyscope::IsolineStyle::Contour);
     polyscope::show(3);
+    im->updateData(std::vector<float>(dimX * dimY, 0.88f));
+    EXPECT_FLOAT_EQ(im->values.getValue(0), 0.88f);
+    polyscope::show(2);
 
     // categorical
     polyscope::ScalarImageQuantity* im2 = polyscope::addScalarImageQuantity(
@@ -55,6 +58,8 @@ TEST_F(PolyscopeTest, FloatingImageTest) {
         polyscope::addColorImageQuantity("im color", dimX, dimY, valsRGB, polyscope::ImageOrigin::UpperLeft);
     polyscope::show(3);
     im->setShowFullscreen(true);
+    im->updateData(std::vector<std::array<float, 3>>(dimX * dimY, std::array<float, 3>{0.1f, 0.2f, 0.3f}));
+    EXPECT_FLOAT_EQ(im->colors.getValue(0).b, 0.3f);
     polyscope::show(3);
   }
 
@@ -69,13 +74,15 @@ TEST_F(PolyscopeTest, FloatingImageTest) {
 
   { // ColorAlphaImageQuantity
     std::vector<std::array<float, 4>> valsRGBA(dimX * dimY, std::array<float, 4>{0.44, 0.55, 0.66, 0.77});
-    polyscope::ColorImageQuantity* im = polyscope::addColorAlphaImageQuantity("im color alpha", dimX, dimY, valsRGBA,
-                                                                              polyscope::ImageOrigin::UpperLeft);
+    polyscope::ColorAlphaImageQuantity* im = polyscope::addColorAlphaImageQuantity(
+        "im color alpha", dimX, dimY, valsRGBA, polyscope::ImageOrigin::UpperLeft);
     polyscope::show(3);
     im->setShowFullscreen(true);
     polyscope::show(3);
 
     im->setIsPremultiplied(true);
+    im->updateData(std::vector<std::array<float, 4>>(dimX * dimY, std::array<float, 4>{0.2f, 0.3f, 0.4f, 0.5f}));
+    EXPECT_FLOAT_EQ(im->colors.getValue(0).a, 0.5f);
     polyscope::show(3);
   }
 
@@ -137,6 +144,7 @@ TEST_F(PolyscopeTest, FloatingRenderImageTest) {
     polyscope::DepthRenderImageQuantity* im = polyscope::addDepthRenderImageQuantity(
         "render im depth no normal", dimX, dimY, depthVals, normalValsEmpty, polyscope::ImageOrigin::UpperLeft);
     im->updateBuffers(depthVals, normalValsEmpty);
+    EXPECT_THROW(im->updateBuffers(depthVals, normalVals), std::runtime_error);
     im->setEnabled(true);
     polyscope::show(3);
     polyscope::pickAtScreenCoords(glm::vec2(0.3, 0.8));

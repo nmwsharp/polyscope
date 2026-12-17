@@ -30,6 +30,7 @@ class FloatingQuantityStructure;
 class Quantity;
 class ScalarImageQuantity;
 class ColorImageQuantity;
+class ColorAlphaImageQuantity;
 class IntegerLabelQuantity;
 
 
@@ -85,8 +86,8 @@ template <class P, class V>
 IntegerLabelQuantity* addIntegerLabelQuantity(std::string name, const P& positions, const V& values);
 
 template <class T>
-ColorImageQuantity* addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgba,
-                                               ImageOrigin imageOrigin);
+ColorAlphaImageQuantity* addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgba,
+                                                    ImageOrigin imageOrigin);
 
 
 template <class T1, class T2>
