@@ -62,9 +62,8 @@ std::string VolumeMeshScalarQuantity::niceName() { return name + " (" + definedO
 VolumeMeshVertexScalarQuantity::VolumeMeshVertexScalarQuantity(std::string name, const std::vector<float>& values_,
                                                                VolumeMesh& mesh_, DataType dataType_)
     : VolumeMeshScalarQuantity(name, mesh_, "vertex", values_, dataType_), levelSetValue(0), isDrawingLevelSet(false),
-      showQuantity(this),
-      triangleVertexValues(this, uniquePrefix() + "triangleVertexValues",
-                           render::gatherFrom(values, parent.triangleVertexInds))
+      showQuantity(this), triangleVertexValues(this, uniquePrefix() + "triangleVertexValues",
+                                               render::gatherFrom(values, parent.triangleVertexInds))
 
 {
   parent.refreshVolumeMeshListeners(); // just in case this quantity is being drawn
