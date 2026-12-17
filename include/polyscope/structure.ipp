@@ -30,26 +30,17 @@ template <class T>
 ColorImageQuantity* Structure::addColorImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgb,
                                                      ImageOrigin imageOrigin) {
   validateSize(values_rgb, dimX * dimY, "floating color image " + name);
-
-  // standardize and pad out the alpha component
-  std::vector<glm::vec4> standardVals(standardizeVectorArray<glm::vec4, 3>(values_rgb));
-  for (auto& v : standardVals) {
-    v.a = 1.;
-  }
-
+  std::vector<glm::vec3> standardVals(standardizeVectorArray<glm::vec3, 3>(values_rgb));
   return this->addColorImageQuantityImpl(name, dimX, dimY, standardVals, imageOrigin);
 }
 
 
 template <class T>
-ColorImageQuantity* Structure::addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY,
-                                                          const T& values_rgba, ImageOrigin imageOrigin) {
+ColorAlphaImageQuantity* Structure::addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY,
+                                                               const T& values_rgba, ImageOrigin imageOrigin) {
   validateSize(values_rgba, dimX * dimY, "floating color alpha image " + name);
-
-  // standardize
   std::vector<glm::vec4> standardVals(standardizeVectorArray<glm::vec4, 4>(values_rgba));
-
-  return this->addColorImageQuantityImpl(name, dimX, dimY, standardVals, imageOrigin);
+  return this->addColorAlphaImageQuantityImpl(name, dimX, dimY, standardVals, imageOrigin);
 }
 
 

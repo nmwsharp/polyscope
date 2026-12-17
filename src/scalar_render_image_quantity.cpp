@@ -64,13 +64,6 @@ void ScalarRenderImageQuantity::refresh() {
 
 void ScalarRenderImageQuantity::prepare() {
 
-  // push the color data to the buffer
-  values.ensureHostBufferPopulated();
-  std::vector<float> floatData(values.size());
-  for (size_t i = 0; i < values.size(); i++) {
-    floatData[i] = static_cast<float>(values.getHostValue(i));
-  }
-
   // Create the sourceProgram
   // clang-format off
   std::vector<std::string> rules = render::engine->addMaterialRules(material.get(),

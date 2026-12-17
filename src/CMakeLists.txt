@@ -290,6 +290,7 @@ SET(HEADERS
   ${INCLUDE_ROOT}/color_bar.h
   ${INCLUDE_ROOT}/color_management.h
   ${INCLUDE_ROOT}/color_image_quantity.h
+  ${INCLUDE_ROOT}/color_image_quantity.ipp
   ${INCLUDE_ROOT}/color_render_image_quantity.h
   ${INCLUDE_ROOT}/colors.h
   ${INCLUDE_ROOT}/color_quantity.h

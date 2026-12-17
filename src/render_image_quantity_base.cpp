@@ -61,12 +61,13 @@ void RenderImageQuantityBase::updateBaseBuffers(const std::vector<float>& newDep
                                                 const std::vector<glm::vec3>& newNormalData) {
   if (!newDepthData.empty()) {
     depths.setDataHost(newDepthData);
-    depths.markHostBufferUpdated();
   }
 
   if (!newNormalData.empty()) {
+    if (!hasNormals) {
+      exception("cannot update normals on render image '" + name + "' created without normals");
+    }
     normals.setDataHost(newNormalData);
-    normals.markHostBufferUpdated();
   }
 
   requestRedraw();

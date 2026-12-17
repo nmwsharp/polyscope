@@ -28,6 +28,7 @@ class Quantity;
 class FloatingQuantity;
 class ScalarImageQuantity;
 class ColorImageQuantity;
+class ColorAlphaImageQuantity;
 class IntegerLabelQuantity;
 class IndexLabelQuantity;
 class DepthRenderImageQuantity;
@@ -209,8 +210,8 @@ public:
                                             ImageOrigin imageOrigin = ImageOrigin::UpperLeft);
 
   template <class T>
-  ColorImageQuantity* addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgba,
-                                                 ImageOrigin imageOrigin = ImageOrigin::UpperLeft);
+  ColorAlphaImageQuantity* addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgba,
+                                                      ImageOrigin imageOrigin = ImageOrigin::UpperLeft);
 
   template <class T1, class T2>
   DepthRenderImageQuantity* addDepthRenderImageQuantity(std::string name, size_t dimX, size_t dimY, const T1& depthData,
@@ -255,7 +256,11 @@ public:
                                                   DataType type);
 
   ColorImageQuantity* addColorImageQuantityImpl(std::string name, size_t dimX, size_t dimY,
-                                                const std::vector<glm::vec4>& values, ImageOrigin imageOrigin);
+                                                const std::vector<glm::vec3>& values, ImageOrigin imageOrigin);
+
+  ColorAlphaImageQuantity* addColorAlphaImageQuantityImpl(std::string name, size_t dimX, size_t dimY,
+                                                          const std::vector<glm::vec4>& values,
+                                                          ImageOrigin imageOrigin);
 
   DepthRenderImageQuantity* addDepthRenderImageQuantityImpl(std::string name, size_t dimX, size_t dimY,
                                                             const std::vector<float>& depthData,

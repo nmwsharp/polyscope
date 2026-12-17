@@ -575,7 +575,9 @@ ScalarImageQuantity* createScalarImageQuantity(Structure& parent, std::string na
                                                const std::vector<float>& data, ImageOrigin imageOrigin,
                                                DataType dataType);
 ColorImageQuantity* createColorImageQuantity(Structure& parent, std::string name, size_t dimX, size_t dimY,
-                                             const std::vector<glm::vec4>& data, ImageOrigin imageOrigin);
+                                             const std::vector<glm::vec3>& data, ImageOrigin imageOrigin);
+ColorAlphaImageQuantity* createColorAlphaImageQuantity(Structure& parent, std::string name, size_t dimX, size_t dimY,
+                                                       const std::vector<glm::vec4>& data, ImageOrigin imageOrigin);
 DepthRenderImageQuantity* createDepthRenderImage(Structure& parent, std::string name, size_t dimX, size_t dimY,
                                                  const std::vector<float>& depthData,
                                                  const std::vector<glm::vec3>& normalData, ImageOrigin imageOrigin);
@@ -632,10 +634,20 @@ IndexLabelQuantity* Structure::addIndexLabelQuantity(std::string name, render::M
 
 
 ColorImageQuantity* Structure::addColorImageQuantityImpl(std::string name, size_t dimX, size_t dimY,
-                                                         const std::vector<glm::vec4>& values,
+                                                         const std::vector<glm::vec3>& values,
                                                          ImageOrigin imageOrigin) {
   checkForQuantityWithNameAndDeleteOrError(name);
   ColorImageQuantity* q = createColorImageQuantity(*this, name, dimX, dimY, values, imageOrigin);
+  addQuantity(q);
+  return q;
+}
+
+
+ColorAlphaImageQuantity* Structure::addColorAlphaImageQuantityImpl(std::string name, size_t dimX, size_t dimY,
+                                                                   const std::vector<glm::vec4>& values,
+                                                                   ImageOrigin imageOrigin) {
+  checkForQuantityWithNameAndDeleteOrError(name);
+  ColorAlphaImageQuantity* q = createColorAlphaImageQuantity(*this, name, dimX, dimY, values, imageOrigin);
   addQuantity(q);
   return q;
 }

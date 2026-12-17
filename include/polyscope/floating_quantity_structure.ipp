@@ -28,8 +28,8 @@ ColorImageQuantity* addColorImageQuantity(std::string name, size_t dimX, size_t 
 }
 
 template <class T>
-ColorImageQuantity* addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgba,
-                                               ImageOrigin imageOrigin) {
+ColorAlphaImageQuantity* addColorAlphaImageQuantity(std::string name, size_t dimX, size_t dimY, const T& values_rgba,
+                                                    ImageOrigin imageOrigin) {
   FloatingQuantityStructure* q = getGlobalFloatingQuantityStructure();
   return q->addColorAlphaImageQuantity(name, dimX, dimY, values_rgba, imageOrigin);
 }
