@@ -145,6 +145,9 @@ public:
   template <class V>
   void updateData(const V& newVectors);
 
+  template <class B1, class B2>
+  void updateTangentBasis(const B1& newBasisX, const B2& newBasisY);
+
   // === Members
 
   // Wrapper around the actual buffer of vector data stored in the class.

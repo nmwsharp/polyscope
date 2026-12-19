@@ -348,4 +348,13 @@ void TangentVectorQuantity<QuantityT>::updateData(const T& newVectors) {
   this->updateMaxLength();
 }
 
+template <typename QuantityT>
+template <class B1, class B2>
+void TangentVectorQuantity<QuantityT>::updateTangentBasis(const B1& newBasisX, const B2& newBasisY) {
+  validateSize(newBasisX, this->tangentBasisX.size(), "tangent vector quantity " + this->quantity.name);
+  validateSize(newBasisY, this->tangentBasisY.size(), "tangent vector quantity " + this->quantity.name);
+  this->tangentBasisX.setDataHost(standardizeVectorArray<glm::vec3, 3>(newBasisX));
+  this->tangentBasisY.setDataHost(standardizeVectorArray<glm::vec3, 3>(newBasisY));
+}
+
 } // namespace polyscope

@@ -667,6 +667,13 @@ TEST_F(PolyscopeTest, SurfaceMeshOneForm) {
   auto q1 = psMesh->addOneFormTangentVectorQuantity("one form vecs", vals, orients);
   q1->setEnabled(true);
   polyscope::show(3);
+
+  std::vector<double> vals2(nEdges, 5.);
+  std::vector<char> orients2(nEdges, false);
+  q1->updateData(vals2);
+  q1->updateData(vals2, orients2);
+  EXPECT_THROW(q1->updateData(std::vector<double>(nEdges + 1, 1.)), std::runtime_error);
+  polyscope::show(3);
   polyscope::removeAllStructures();
 }
 
@@ -695,9 +702,11 @@ TEST_F(PolyscopeTest, SurfaceMeshUpdates) {
   tcq->updateData(std::vector<glm::vec3>(24, {0.2f, 0.8f, 0.4f}));
   vvq->updateData(std::vector<glm::vec3>(nV, {1.f, 0.f, 0.f}));
   ftq->updateData(std::vector<glm::vec2>(nF, {0.f, 1.f}));
+  ftq->updateTangentBasis(std::vector<glm::vec3>(nF, {0.f, 1.f, 0.f}), std::vector<glm::vec3>(nF, {0.f, 0.f, 1.f}));
   polyscope::show(2);
 
   EXPECT_THROW(psMesh->updateVertexPositions(std::vector<glm::vec3>(nV + 1)), std::runtime_error);
+  EXPECT_THROW(ftq->updateTangentBasis(std::vector<glm::vec3>(nF + 1), by), std::runtime_error);
   polyscope::removeAllStructures();
 }
 
