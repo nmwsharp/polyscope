@@ -257,8 +257,7 @@ SurfaceOneFormTangentVectorQuantity::SurfaceOneFormTangentVectorQuantity(std::st
     : SurfaceVectorQuantity(name, mesh_, MeshElement::FACE),
       TangentVectorQuantity<SurfaceOneFormTangentVectorQuantity>(
           *this, oneFormToFaceTangentVectors(mesh_, oneForm_, canonicalOrientation_),
-          mesh_.defaultFaceTangentBasisX.getDataCopy(),
-          mesh_.defaultFaceTangentBasisY.getDataCopy(),
+          mesh_.defaultFaceTangentBasisX.getDataCopy(), mesh_.defaultFaceTangentBasisY.getDataCopy(),
           parent.faceCenters, 1, VectorType::STANDARD),
       oneForm(oneForm_), canonicalOrientation(canonicalOrientation_) {}
 
@@ -279,6 +278,25 @@ void SurfaceOneFormTangentVectorQuantity::buildEdgeInfoGUI(size_t iE) {
   ImGui::NextColumn();
   ImGui::Text("%g", oneForm[iE]);
   ImGui::NextColumn();
+}
+
+void SurfaceOneFormTangentVectorQuantity::updateDataImpl(const std::vector<float>& newOneForm) {
+  validateSize(newOneForm, oneForm.size(), "one form tangent vector quantity " + name);
+  oneForm = newOneForm;
+  TangentVectorQuantity<SurfaceOneFormTangentVectorQuantity>::updateData(
+      oneFormToFaceTangentVectors(parent, oneForm, canonicalOrientation));
+  updateTangentBasis(parent.defaultFaceTangentBasisX.getDataCopy(), parent.defaultFaceTangentBasisY.getDataCopy());
+}
+
+void SurfaceOneFormTangentVectorQuantity::updateDataImpl(const std::vector<float>& newOneForm,
+                                                         const std::vector<char>& newOrientations) {
+  validateSize(newOneForm, oneForm.size(), "one form tangent vector quantity " + name);
+  validateSize(newOrientations, canonicalOrientation.size(), "one form tangent vector quantity " + name);
+  oneForm = newOneForm;
+  canonicalOrientation = newOrientations;
+  TangentVectorQuantity<SurfaceOneFormTangentVectorQuantity>::updateData(
+      oneFormToFaceTangentVectors(parent, oneForm, canonicalOrientation));
+  updateTangentBasis(parent.defaultFaceTangentBasisX.getDataCopy(), parent.defaultFaceTangentBasisY.getDataCopy());
 }
 
 std::string SurfaceOneFormTangentVectorQuantity::niceName() { return name + " (1-form tangent vector)"; }

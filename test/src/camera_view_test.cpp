@@ -142,8 +142,8 @@ TEST_F(PolyscopeTest, AddCameraViewColorAlphaImage) {
   int width = 300;
   int height = 400;
   std::vector<std::array<float, 4>> imageColor(width * height);
-  polyscope::ColorImageQuantity* im = cam1->addColorAlphaImageQuantity("test color alpha image", width, height,
-                                                                       imageColor, polyscope::ImageOrigin::UpperLeft);
+  polyscope::ColorAlphaImageQuantity* im = cam1->addColorAlphaImageQuantity(
+      "test color alpha image", width, height, imageColor, polyscope::ImageOrigin::UpperLeft);
   im->setEnabled(true);
 
   polyscope::show(3);

@@ -110,7 +110,18 @@ public:
   std::vector<float> oneForm;
   std::vector<char> canonicalOrientation;
 
+  template <class T>
+  void updateData(const T& newOneForm);
+
+  template <class T, class O>
+  void updateData(const T& newOneForm, const O& newOrientations);
+
+  void updateDataImpl(const std::vector<float>& newOneForm);
+  void updateDataImpl(const std::vector<float>& newOneForm, const std::vector<char>& newOrientations);
+
   void buildEdgeInfoGUI(size_t eInd) override;
 };
 
 } // namespace polyscope
+
+#include "polyscope/surface_vector_quantity.ipp"
