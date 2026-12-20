@@ -78,9 +78,15 @@ inline void checkCudaGLRegisterError(cudaError_t err, const char* context) {
     std::transform(vendorLower.begin(), vendorLower.end(), vendorLower.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (vendorLower.find("nvidia") == std::string::npos) {
+      std::string rendererLower = renderer;
+      std::transform(rendererLower.begin(), rendererLower.end(), rendererLower.begin(),
+                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
       msg += "\n  Active OpenGL context is '" + vendor + (renderer.empty() ? "" : " / " + renderer) +
              "', not an NVIDIA OpenGL context. CUDA-OpenGL interop requires OpenGL to be running on the NVIDIA driver.";
-      if (render::getRenderEngineBackendName() == "openGL3_egl") {
+      if (rendererLower.find("d3d12") != std::string::npos) {
+        msg += " CUDA-OpenGL interop is not supported under WSL2 (where OpenGL runs via Mesa D3D12 rather than the "
+               "NVIDIA driver); use native Windows or native Linux instead.";
+      } else if (render::getRenderEngineBackendName() == "openGL3_egl") {
         msg += " A common cause on headless Linux servers is EGL falling back to Mesa when NVIDIA's OpenGL/EGL "
                "userspace libraries (e.g. libnvidia-gl-<driver_version> providing "
                "/usr/share/glvnd/egl_vendor.d/10_nvidia.json) are not installed.";
