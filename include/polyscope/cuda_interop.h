@@ -48,7 +48,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <exception>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -268,7 +267,6 @@ public:
 
   ~MappedDeviceBuffer() {
     if (!active_) return;
-    bool unwinding = std::uncaught_exception();
     cudaGraphicsResource_t res = resource_;
     render::ManagedBufferBase* buf = buffer_;
     cudaStream_t st = stream_;
@@ -276,12 +274,15 @@ public:
 
     if (res != nullptr) {
       cudaError_t err = cudaGraphicsUnmapResources(1, &res, st);
-      if (err != cudaSuccess && !unwinding) {
+      if (err != cudaSuccess) {
         polyscope::warning(std::string("CUDA interop error in cudaGraphicsUnmapResources: ") + cudaGetErrorString(err));
       }
     }
-    if (buf != nullptr && !unwinding) {
-      buf->markDeviceBufferUpdated();
+    if (buf != nullptr) {
+      try {
+        buf->markDeviceBufferUpdated();
+      } catch (...) {
+      }
     }
   }
 
@@ -364,7 +365,6 @@ public:
 
   ~MappedDeviceTexture2D() {
     if (!active_) return;
-    bool unwinding = std::uncaught_exception();
     cudaSurfaceObject_t surf = surface_;
     cudaGraphicsResource_t res = resource_;
     render::ManagedBufferBase* buf = buffer_;
@@ -373,18 +373,21 @@ public:
 
     if (surf != 0) {
       cudaError_t err = cudaDestroySurfaceObject(surf);
-      if (err != cudaSuccess && !unwinding) {
+      if (err != cudaSuccess) {
         polyscope::warning(std::string("CUDA interop error in cudaDestroySurfaceObject: ") + cudaGetErrorString(err));
       }
     }
     if (res != nullptr) {
       cudaError_t err = cudaGraphicsUnmapResources(1, &res, st);
-      if (err != cudaSuccess && !unwinding) {
+      if (err != cudaSuccess) {
         polyscope::warning(std::string("CUDA interop error in cudaGraphicsUnmapResources: ") + cudaGetErrorString(err));
       }
     }
-    if (buf != nullptr && !unwinding) {
-      buf->markDeviceBufferUpdated();
+    if (buf != nullptr) {
+      try {
+        buf->markDeviceBufferUpdated();
+      } catch (...) {
+      }
     }
   }
 
