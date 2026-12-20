@@ -42,7 +42,9 @@
 #include <cuda_gl_interop.h>
 #include <cuda_runtime.h>
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -65,6 +67,28 @@ inline void checkCudaError(cudaError_t err, const char* context) {
   if (err != cudaSuccess) {
     polyscope::exception(std::string("CUDA interop error in ") + context + ": " + cudaGetErrorString(err));
   }
+}
+
+inline void checkCudaGLRegisterError(cudaError_t err, const char* context) {
+  if (err == cudaSuccess) return;
+  std::string msg = std::string("CUDA interop error in ") + context + ": " + cudaGetErrorString(err);
+  std::string vendor = render::getRenderEngineVendorName();
+  std::string renderer = render::getRenderEngineRendererName();
+  if (!vendor.empty()) {
+    std::string vendorLower = vendor;
+    std::transform(vendorLower.begin(), vendorLower.end(), vendorLower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (vendorLower.find("nvidia") == std::string::npos) {
+      msg += "\n  Active OpenGL context is '" + vendor + (renderer.empty() ? "" : " / " + renderer) +
+             "', not an NVIDIA OpenGL context. CUDA-OpenGL interop requires OpenGL to be running on the NVIDIA driver.";
+      if (render::getRenderEngineBackendName() == "openGL3_egl") {
+        msg += " A common cause on headless Linux servers is EGL falling back to Mesa when NVIDIA's OpenGL/EGL "
+               "userspace libraries (e.g. libnvidia-gl-<driver_version> providing "
+               "/usr/share/glvnd/egl_vendor.d/10_nvidia.json) are not installed.";
+      }
+    }
+  }
+  polyscope::exception(msg);
 }
 
 template <typename DevT, typename T>
@@ -107,7 +131,7 @@ public:
     }
 
     cudaGraphicsResource_t res = nullptr;
-    checkCudaError(cudaGraphicsGLRegisterBuffer(&res, nativeID, flags), "cudaGraphicsGLRegisterBuffer");
+    checkCudaGLRegisterError(cudaGraphicsGLRegisterBuffer(&res, nativeID, flags), "cudaGraphicsGLRegisterBuffer");
     entries_[uniqueID] = Entry{res, nativeID, flags, 0};
     return res;
   }
@@ -124,7 +148,8 @@ public:
     }
 
     cudaGraphicsResource_t res = nullptr;
-    checkCudaError(cudaGraphicsGLRegisterImage(&res, nativeID, glTarget, flags), "cudaGraphicsGLRegisterImage");
+    checkCudaGLRegisterError(cudaGraphicsGLRegisterImage(&res, nativeID, glTarget, flags),
+                             "cudaGraphicsGLRegisterImage");
     entries_[uniqueID] = Entry{res, nativeID, flags, glTarget};
     return res;
   }

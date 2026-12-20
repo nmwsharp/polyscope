@@ -3419,6 +3419,16 @@ void GLEngine::createSlicePlaneFliterRule(std::string uniquePostfix) {
       {"SLICE_PLANE_VOLUMEGRID_CULL_" + uniquePostfix, generateVolumeGridSlicePlaneRule(uniquePostfix)});
 }
 
+std::string GLEngine::getVendorName() {
+  const GLubyte* s = glGetString(GL_VENDOR);
+  return s ? reinterpret_cast<const char*>(s) : "";
+}
+
+std::string GLEngine::getRendererName() {
+  const GLubyte* s = glGetString(GL_RENDERER);
+  return s ? reinterpret_cast<const char*>(s) : "";
+}
+
 
 } // namespace backend_openGL3
 } // namespace render

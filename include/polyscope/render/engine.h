@@ -772,6 +772,8 @@ public:
   std::vector<glm::vec4> distantCubeCoords();     // cube with vertices at infinity
 
   uint64_t getNextUniqueID();
+  virtual std::string getVendorName() { return ""; }
+  virtual std::string getRendererName() { return ""; }
 
   // Internal windowing and engine details
   FrameBuffer* currRenderFramebuffer = nullptr;
@@ -918,6 +920,10 @@ void initializeRenderEngine(std::string backend = "");
 
 // Get the backend name above
 inline std::string getRenderEngineBackendName() { return engineBackendName; }
+
+// Get graphics device vendor / renderer strings (empty on mock backends or before init)
+inline std::string getRenderEngineVendorName() { return engine ? engine->getVendorName() : ""; }
+inline std::string getRenderEngineRendererName() { return engine ? engine->getRendererName() : ""; }
 
 
 } // namespace render
