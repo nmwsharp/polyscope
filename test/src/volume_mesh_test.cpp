@@ -374,6 +374,6 @@ TEST_F(PolyscopeTest, VolumeMeshUpdates) {
   cvq->updateData(std::vector<glm::vec3>(nC, {0.f, 0.f, 1.f}));
   polyscope::show(2);
 
-  EXPECT_THROW(psVol->updateVertexPositions(std::vector<glm::vec3>(nV + 1)), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(psVol->updateVertexPositions(std::vector<glm::vec3>(nV + 1)), std::runtime_error);
   polyscope::removeAllStructures();
 }
