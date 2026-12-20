@@ -558,6 +558,9 @@ public:
   void affineIVec3ToVec3(std::shared_ptr<AttributeBuffer> src, std::shared_ptr<AttributeBuffer> dst, size_t count,
                          glm::vec3 scale, glm::vec3 offset) override;
 
+  std::string getVendorName() override;
+  std::string getRendererName() override;
+
 protected:
   // Cached currently bound GL program handle (0 = unknown / none)
   ProgramHandle boundProgramHandle = 0;
