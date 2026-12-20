@@ -69,6 +69,10 @@ public:
   render::ManagedBuffer<glm::vec3> vertexPositions;
 
   // connectivity / indices
+  render::ManagedBuffer<uint32_t> faceIndsStart;      // CSR offsets into faceIndsEntries [nFaces + 1]
+  render::ManagedBuffer<uint32_t> faceIndsEntries;    // flat face vertex indices (CCW outward winding)
+  render::ManagedBuffer<uint32_t> cellIndsStart;      // CSR offsets into cellIndsEntries [nCells + 1]
+  render::ManagedBuffer<uint32_t> cellIndsEntries;    // flat cell vertex indices
   render::ManagedBuffer<uint32_t> triangleVertexInds; // on the split, triangulated mesh [3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleFaceInds;   // on the split, triangulated mesh [3 * nTriFace]
   render::ManagedBuffer<uint32_t> triangleCellInds;   // on the split, triangulated mesh [3 * nTriFace]
