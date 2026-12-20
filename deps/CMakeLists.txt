@@ -12,6 +12,24 @@ if("${POLYSCOPE_BACKEND_OPENGL3_GLFW}")
     set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+
+    # Compile with GLFW Wayland support only if Wayland packages are system-installed
+    if(UNIX AND NOT APPLE AND NOT DEFINED GLFW_BUILD_WAYLAND)
+      find_program(_POLYSCOPE_WAYLAND_SCANNER NAMES wayland-scanner)
+      find_package(PkgConfig QUIET)
+      if(PkgConfig_FOUND)
+        pkg_check_modules(_POLYSCOPE_WAYLAND QUIET
+          wayland-client>=0.2.7
+          wayland-cursor>=0.2.7
+          wayland-egl>=0.2.7
+          xkbcommon>=0.5.0)
+      endif()
+      if(NOT _POLYSCOPE_WAYLAND_SCANNER OR NOT _POLYSCOPE_WAYLAND_FOUND)
+        message(STATUS "Polyscope: Wayland dev packages not found; disabling GLFW_BUILD_WAYLAND (using X11 only)")
+        set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
+      endif()
+    endif()
+    
     add_subdirectory(glfw)
   endif()
 endif()
