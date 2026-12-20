@@ -151,15 +151,13 @@ uint64_t requestPickBufferRange(Structure* requestingStructure, Quantity* reques
 
   // Check if we can satisfy the request
   uint64_t maxPickInd = std::numeric_limits<uint64_t>::max();
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wshift-count-overflow"
   if (bitsForPickPacking < 22) {
-    uint64_t bitMax = 1ULL << (bitsForPickPacking * 3);
+    uint64_t shift = (bitsForPickPacking < 22) ? (bitsForPickPacking * 3) : 0;
+    uint64_t bitMax = 1ULL << shift;
     if (bitMax < maxPickInd) {
       maxPickInd = bitMax;
     }
   }
-#pragma GCC diagnostic pop
 
   if (count > maxPickInd || maxPickInd - count < state::globalContext.nextPickBufferInd) {
     exception("Wow, you sure do have a lot of stuff, Polyscope can't even count it all. (Ran out of indices while "
