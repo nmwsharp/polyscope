@@ -11,6 +11,8 @@
 
 namespace polyscope {
 
+class Structure;
+
 // A visual widget with handles for translations/rotations
 
 class TransformationGizmo : public Widget {
@@ -25,7 +27,8 @@ public:
   // PersistentValue<glm::mat4>, which will be updated as the transform is changed.
   //
   // Users creating additional gizmos should not call this, use addTransformationGizmo() instead.
-  TransformationGizmo(std::string name, glm::mat4* T = nullptr, PersistentValue<glm::mat4>* Tpers = nullptr);
+  TransformationGizmo(std::string name, glm::mat4* T = nullptr, PersistentValue<glm::mat4>* Tpers = nullptr,
+                      Structure* owningStructure = nullptr);
 
 
   // == Key members
@@ -87,6 +90,9 @@ protected:
   // Optional, a persistent value defined elsewhere that goes with T, which
   // will be marked as updated when the gizmo changes the transform.
   PersistentValue<glm::mat4>* Tpers;
+
+  // Optional owning structure; when non-null, the gizmo only draws in viewports where the structure is visible.
+  Structure* owningStructure = nullptr;
 
   // Local stoarage for a transformation.
   // This may or may not be used; based on the constructor args this class may wrap an external transform, or simply use

@@ -3,6 +3,7 @@
 #include "polyscope/transformation_gizmo.h"
 
 #include "polyscope/polyscope.h"
+#include "polyscope/structure.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtx/transform.hpp>
@@ -13,8 +14,9 @@
 
 namespace polyscope {
 
-TransformationGizmo::TransformationGizmo(std::string name_, glm::mat4* externalTptr, PersistentValue<glm::mat4>* Tpers_)
-    : name(name_), Tref(externalTptr ? *externalTptr : Towned), Tpers(Tpers_),
+TransformationGizmo::TransformationGizmo(std::string name_, glm::mat4* externalTptr, PersistentValue<glm::mat4>* Tpers_,
+                                         Structure* owningStructure_)
+    : name(name_), Tref(externalTptr ? *externalTptr : Towned), Tpers(Tpers_), owningStructure(owningStructure_),
       // clang-format off
     enabled(name + "#enabled", false),
     allowTranslation(name + "#allowTranslation", true),
@@ -38,21 +40,9 @@ void TransformationGizmo::markUpdated() {
 }
 
 void TransformationGizmo::draw() {
+  lastInteractResult = false;
   if (!enabled.get()) return;
-
-  ImGuizmo::PushID(uniquePrefix().c_str());
-
-  glm::vec4 svRect = view::getViewportImGuiRect();
-  ImGuizmo::SetRect(svRect.x, svRect.y, svRect.z, svRect.w);
-
-  // Scale up to compensate for the viewport being smaller than the full window.
-  // ImGuizmo maps clip-space size independently by viewport width and height, so a single scalar
-  // can't match both axes when the viewport aspect ratio differs from the full window. The geometric
-  // mean minimizes the asymmetry between X and Y.
-  float fullArea = (float)view::windowWidth * (float)view::windowHeight;
-  float svArea = svRect.z * svRect.w;
-  float sizeScale = std::sqrt(fullArea / svArea);
-  ImGuizmo::SetGizmoSizeClipSpace(gizmoSize.get() * 0.08f * options::uiScale * sizeScale);
+  if (owningStructure != nullptr && !owningStructure->isEnabled()) return;
 
   ImGuizmo::Style& style = ImGuizmo::GetStyle();
   style.HatchedAxisLineThickness = 0.; // disable the hatching affect along the negative axis
@@ -74,22 +64,59 @@ void TransformationGizmo::draw() {
 
   ImGuizmo::MODE gizmoCoordSpace = interactInLocalSpace.get() ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
 
-  glm::mat4 cameraView = view::getCameraViewMatrix();
-  glm::mat4 cameraProjection = view::getCameraPerspectiveMatrix();
-  ImGuizmo::SetOrthographic(view::getProjectionMode() == ProjectionMode::Orthographic);
+  int prevViewport = view::getActiveViewportIndex();
+  int numViewports = view::getNumViewports();
+  float fullArea = (float)view::windowWidth * (float)view::windowHeight;
+  bool interacted = false;
 
-  // draw/process the actual widget
-  // TODO: when dragging the camera view around, if the mouse passes over the gizmo the view drag stops for a frame
-  // (ImGuizmo reacts to an already-held mouse drag / captures mouse); camera drags started outside the gizmo should
-  // ignore it. (Also note: `bool lastInteractResult` below shadows the member variable read in interact().)
-  bool lastInteractResult = ImGuizmo::Manipulate(glm::value_ptr(cameraView), glm::value_ptr(cameraProjection),
-                                                 gizmoOpMode, gizmoCoordSpace, glm::value_ptr(Tref));
+  for (int vpInd = 0; vpInd < numViewports; vpInd++) {
+    if (owningStructure != nullptr && !owningStructure->getViewportVisibility(vpInd)) continue;
 
-  if (lastInteractResult) {
-    markUpdated();
+    glm::vec4 svRect = view::getViewportImGuiRect(vpInd);
+    if (svRect.z <= 0.f || svRect.w <= 0.f) continue;
+
+    if (view::getActiveViewportIndex() != vpInd) {
+      view::activateViewport(vpInd);
+    }
+
+    std::string vpId = uniquePrefix() + "#vp" + std::to_string(vpInd);
+    ImGuizmo::PushID(vpId.c_str());
+
+    ImGuizmo::SetRect(svRect.x, svRect.y, svRect.z, svRect.w);
+
+    // Scale up to compensate for the viewport being smaller than the full window.
+    // ImGuizmo maps clip-space size independently by viewport width and height, so a single scalar
+    // can't match both axes when the viewport aspect ratio differs from the full window. The geometric
+    // mean minimizes the asymmetry between X and Y.
+    float svArea = svRect.z * svRect.w;
+    float sizeScale = std::sqrt(fullArea / svArea);
+    ImGuizmo::SetGizmoSizeClipSpace(gizmoSize.get() * 0.08f * options::uiScale * sizeScale);
+
+    glm::mat4 cameraView = view::getCameraViewMatrix();
+    glm::mat4 cameraProjection = view::getCameraPerspectiveMatrix();
+    ImGuizmo::SetOrthographic(view::getProjectionMode() == ProjectionMode::Orthographic);
+
+    // draw/process the actual widget
+    // TODO: when dragging the camera view around, if the mouse passes over the gizmo the view drag stops for a frame
+    // (ImGuizmo reacts to an already-held mouse drag / captures mouse); camera drags started outside the gizmo should
+    // ignore it.
+    bool vpManipulated = ImGuizmo::Manipulate(glm::value_ptr(cameraView), glm::value_ptr(cameraProjection),
+                                              gizmoOpMode, gizmoCoordSpace, glm::value_ptr(Tref));
+    if (vpManipulated) {
+      markUpdated();
+    }
+    if (vpManipulated || ImGuizmo::IsUsing()) {
+      interacted = true;
+    }
+
+    ImGuizmo::PopID();
   }
 
-  ImGuizmo::PopID();
+  if (view::getActiveViewportIndex() != prevViewport) {
+    view::activateViewport(prevViewport);
+  }
+
+  lastInteractResult = interacted;
 }
 
 
