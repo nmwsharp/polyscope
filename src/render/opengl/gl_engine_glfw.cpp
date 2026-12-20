@@ -210,6 +210,27 @@ void GLEngineGLFW::updateImGuiContext(ImGuiContext* oldContext, ImGuiIO* oldIO, 
     newIO->BackendRendererUserData = oldIO->BackendRendererUserData;
     newIO->BackendLanguageUserData = oldIO->BackendLanguageUserData;
 
+    // Also forward backend handlers stored in ImGuiPlatformIO (clipboard, renderer texture limits, draw callbacks)
+    ImGuiContext* savedContext = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(oldContext);
+    ImGuiPlatformIO& oldPlatformIO = ImGui::GetPlatformIO();
+    ImGui::SetCurrentContext(newContext);
+    ImGuiPlatformIO& newPlatformIO = ImGui::GetPlatformIO();
+    ImGui::SetCurrentContext(savedContext);
+    newPlatformIO.Platform_GetClipboardTextFn = oldPlatformIO.Platform_GetClipboardTextFn;
+    newPlatformIO.Platform_SetClipboardTextFn = oldPlatformIO.Platform_SetClipboardTextFn;
+    newPlatformIO.Platform_ClipboardUserData = oldPlatformIO.Platform_ClipboardUserData;
+    newPlatformIO.Platform_OpenInShellFn = oldPlatformIO.Platform_OpenInShellFn;
+    newPlatformIO.Platform_OpenInShellUserData = oldPlatformIO.Platform_OpenInShellUserData;
+    newPlatformIO.Platform_SetImeDataFn = oldPlatformIO.Platform_SetImeDataFn;
+    newPlatformIO.Platform_ImeUserData = oldPlatformIO.Platform_ImeUserData;
+    newPlatformIO.Renderer_TextureMaxWidth = oldPlatformIO.Renderer_TextureMaxWidth;
+    newPlatformIO.Renderer_TextureMaxHeight = oldPlatformIO.Renderer_TextureMaxHeight;
+    newPlatformIO.DrawCallback_ResetRenderState = oldPlatformIO.DrawCallback_ResetRenderState;
+    newPlatformIO.DrawCallback_SetSamplerLinear = oldPlatformIO.DrawCallback_SetSamplerLinear;
+    newPlatformIO.DrawCallback_SetSamplerNearest = oldPlatformIO.DrawCallback_SetSamplerNearest;
+    newPlatformIO.DrawCallback_SetSamplerFromTex = oldPlatformIO.DrawCallback_SetSamplerFromTex;
+
 
     // This is a necessary workaround for multi-context support with the ImGui-provided glfw backend,
     // particularly for our (somewhat strange) case where we manage a stack of contexts for a single

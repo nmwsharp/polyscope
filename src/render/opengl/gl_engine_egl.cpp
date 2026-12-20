@@ -487,6 +487,19 @@ void GLEngineEGL::updateImGuiContext(ImGuiContext* oldContext, ImGuiIO* oldIO, I
     newIO->BackendPlatformUserData = oldIO->BackendPlatformUserData;
     newIO->BackendRendererUserData = oldIO->BackendRendererUserData;
     newIO->BackendLanguageUserData = oldIO->BackendLanguageUserData;
+
+    ImGuiContext* savedContext = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(oldContext);
+    ImGuiPlatformIO& oldPlatformIO = ImGui::GetPlatformIO();
+    ImGui::SetCurrentContext(newContext);
+    ImGuiPlatformIO& newPlatformIO = ImGui::GetPlatformIO();
+    ImGui::SetCurrentContext(savedContext);
+    newPlatformIO.Renderer_TextureMaxWidth = oldPlatformIO.Renderer_TextureMaxWidth;
+    newPlatformIO.Renderer_TextureMaxHeight = oldPlatformIO.Renderer_TextureMaxHeight;
+    newPlatformIO.DrawCallback_ResetRenderState = oldPlatformIO.DrawCallback_ResetRenderState;
+    newPlatformIO.DrawCallback_SetSamplerLinear = oldPlatformIO.DrawCallback_SetSamplerLinear;
+    newPlatformIO.DrawCallback_SetSamplerNearest = oldPlatformIO.DrawCallback_SetSamplerNearest;
+    newPlatformIO.DrawCallback_SetSamplerFromTex = oldPlatformIO.DrawCallback_SetSamplerFromTex;
   }
 }
 
