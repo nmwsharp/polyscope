@@ -27,15 +27,23 @@ TEST_F(PolyscopeTest, ManagedBufferAccess) {
   std::vector<std::array<float, 3>> valsRGB(dimX * dimY, std::array<float, 3>{0.44, 0.55, 0.66});
   polyscope::ColorImageQuantity* im =
       polyscope::addColorImageQuantity("im color", dimX, dimY, valsRGB, polyscope::ImageOrigin::UpperLeft);
+  polyscope::render::ManagedBuffer<glm::vec3>& bufferColor = im->getManagedBuffer<glm::vec3>("colors");
+  (void)bufferColor;
 
-  // make sure we can get its buffers
-  polyscope::render::ManagedBuffer<glm::vec4>& bufferColor = im->getManagedBuffer<glm::vec4>("colors");
+  std::vector<std::array<float, 4>> valsRGBA(dimX * dimY, std::array<float, 4>{0.44, 0.55, 0.66, 0.77});
+  polyscope::ColorAlphaImageQuantity* imAlpha =
+      polyscope::addColorAlphaImageQuantity("im color alpha", dimX, dimY, valsRGBA, polyscope::ImageOrigin::UpperLeft);
+  polyscope::render::ManagedBuffer<glm::vec4>& bufferColorAlpha = imAlpha->getManagedBuffer<glm::vec4>("colors");
+  (void)bufferColorAlpha;
 
   polyscope::removeAllStructures();
 }
 
 TEST_F(PolyscopeTest, ManagedBufferCapacity) {
   polyscope::render::ManagedBuffer<float> mb(nullptr, "cap_test", std::vector<float>{1.f, 2.f, 3.f, 4.f});
+  EXPECT_THROW(mb.setCapacity(10), std::exception);
+  EXPECT_THROW(mb.resize(6), std::exception);
+  mb.setAllowResize(true);
   EXPECT_EQ(mb.size(), 4u);
   EXPECT_EQ(mb.capacity(), 4u);
   EXPECT_EQ(mb.getDataCopy(), (std::vector<float>{1.f, 2.f, 3.f, 4.f}));
@@ -84,6 +92,7 @@ TEST_F(PolyscopeTest, ManagedBufferCapacity) {
 
 TEST_F(PolyscopeTest, ManagedBufferDeviceSync) {
   polyscope::render::ManagedBuffer<float> mb(nullptr, "sync_test", std::vector<float>{1.f, 2.f, 3.f, 4.f});
+  mb.setAllowResize(true);
   mb.setCapacity(8);
   auto gpuBuf = mb.getRenderAttributeBuffer();
 
@@ -199,6 +208,7 @@ TEST_F(PolyscopeTest, ManagedBufferIndexedViews) {
 
   polyscope::render::ManagedBuffer<float> src(nullptr, "idx_src", std::vector<float>{10.f, 20.f, 30.f, 40.f});
   polyscope::render::ManagedBuffer<uint32_t> indices(nullptr, "idx_ind", std::vector<uint32_t>{3, 1, 0, 1});
+  indices.setAllowResize(true);
 
   EXPECT_EQ(src.getIndexedDataCopy(indices), (std::vector<float>{40.f, 20.f, 10.f, 20.f}));
 
@@ -288,6 +298,7 @@ TEST_F(PolyscopeTest, ManagedBufferTextures) {
   // 1D texture: capacity growth after GPU buffer allocation
   polyscope::render::ManagedBuffer<float> tex1d(nullptr, "tex1d_test");
   tex1d.setAsType(polyscope::DeviceBufferType::Texture1d);
+  tex1d.setAllowResize(true);
   tex1d.setCapacity(4);
   tex1d.setDataHost({1.f, 2.f, 3.f, 4.f});
   EXPECT_EQ(tex1d.getTextureSize()[0], 4u);

@@ -1028,6 +1028,8 @@ TEST_F(PolyscopeTest, SimpleTriangleMeshWireframe) {
 
   // After resizing the mesh while wireframe is enabled
   psMesh->updateMesh(std::vector<glm::vec3>(20), std::vector<glm::uvec3>(20, glm::uvec3{0, 1, 2}));
+  qVS->updateData(std::vector<float>(20, 1.f));
+  qFS->updateData(std::vector<float>(20, 1.f));
   qFC->updateData(std::vector<glm::vec3>(20, glm::vec3{0.f, 1.f, 0.f}));
   polyscope::show(3);
 
