@@ -8,7 +8,8 @@
 #include "polyscope/types.h"
 
 #include "glm/gtx/dual_quaternion.hpp"
-#include "glm/gtx/norm.hpp" // necessary for dual_quaternion below
+#include "glm/gtx/norm.hpp"       // necessary for dual_quaternion below
+#include "glm/gtx/quaternion.hpp" // necessary for length2(qua) in dual_quaternion (GLM >= 1.0.3)
 #include "glm/mat4x4.hpp"
 #include "glm/vec3.hpp"
 
