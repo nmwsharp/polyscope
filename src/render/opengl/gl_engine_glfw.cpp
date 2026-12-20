@@ -73,7 +73,14 @@ void GLEngineGLFW::initialize() {
   glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
   mainWindow = glfwCreateWindow(view::windowWidth, view::windowHeight, options::programName.c_str(), NULL, NULL);
   glfwMakeContextCurrent(mainWindow);
-  glfwSetWindowPos(mainWindow, view::initWindowPosX, view::initWindowPosY);
+#ifdef GLFW_PLATFORM_WAYLAND
+  // Wayland disallows applications setting their own window position
+  // The ifdef guard above is needed to compile on GLFW < 3.5
+  if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND)
+#endif
+  {
+    glfwSetWindowPos(mainWindow, view::initWindowPosX, view::initWindowPosY);
+  }
 
   // Set initial window size
   int newBufferWidth, newBufferHeight, newWindowWidth, newWindowHeight;
@@ -367,8 +374,13 @@ void GLEngineGLFW::setWindowResizable(bool newVal) {
 bool GLEngineGLFW::getWindowResizable() { return glfwGetWindowAttrib(mainWindow, GLFW_RESIZABLE); }
 
 std::tuple<int, int> GLEngineGLFW::getWindowPos() {
-  int x, y;
-  glfwGetWindowPos(mainWindow, &x, &y);
+  int x = 0, y = 0;
+#ifdef GLFW_PLATFORM_WAYLAND
+  if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND)
+#endif
+  {
+    glfwGetWindowPos(mainWindow, &x, &y);
+  }
   return std::tuple<int, int>{x, y};
 }
 
