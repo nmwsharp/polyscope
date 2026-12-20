@@ -263,7 +263,7 @@ void OnscreenColorBarWidget::draw() {
 
   // draw the border around the map
   dl->AddRect(barTopLeft, ImVec2(barTopLeft.x + barRegionWidth, barTopLeft.y + barRegionHeight), foregroundColor, 0.f,
-              ImDrawFlags_None, borderWidth);
+              borderWidth, ImDrawFlags_None);
 
   // title text
   dl->AddText(ImVec2(barTopLeft.x + 0.5 * borderWidth, barTopLeft.y - 1.3 * titleHeight), foregroundColor,
@@ -273,18 +273,19 @@ void OnscreenColorBarWidget::draw() {
   int nTicks = 5;
   for (int i = 0; i < nTicks; i++) {
     float t = (float)i / (float)(nTicks - 1);
-    float yPos = barTopLeft.y + t * (barRegionHeight - 0.5 * borderWidth);
+    float yTop = barTopLeft.y + t * (barRegionHeight - borderWidth);
+    float yCenter = yTop + 0.5f * borderWidth;
     double val = parent.colormapRange.second - t * (parent.colormapRange.second - parent.colormapRange.first);
     char buffer[64];
     snprintf(buffer, sizeof(buffer), "%.4g", val);
 
     // Make a little tick mark
-    dl->AddLine(ImVec2(barTopLeft.x + barRegionWidth - borderWidth, yPos),
-                ImVec2(barTopLeft.x + barRegionWidth + tickWidth, yPos), foregroundColor, borderWidth);
+    dl->AddLineH(barTopLeft.x + barRegionWidth - borderWidth, barTopLeft.x + barRegionWidth + tickWidth, yTop,
+                 foregroundColor, borderWidth);
 
     // Draw the actual text
     ImVec2 textSize = ImGui::CalcTextSize(buffer);
-    dl->AddText(ImVec2(barTopLeft.x + barRegionWidth + 2.f * tickWidth, yPos - textSize.y / 2), foregroundColor,
+    dl->AddText(ImVec2(barTopLeft.x + barRegionWidth + 2.f * tickWidth, yCenter - textSize.y / 2), foregroundColor,
                 buffer);
   }
 
