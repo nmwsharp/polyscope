@@ -212,6 +212,15 @@ inline void registerAndMapAttributeBuffer(uint64_t uniqueID, uint32_t nativeID, 
   outPtr = rawPtr;
 }
 
+inline void checkTextureFormatForCUDA(TextureFormat fmt, const std::string& bufName) {
+  if (fmt == TextureFormat::RGB8 || fmt == TextureFormat::RGB16F || fmt == TextureFormat::RGB32F) {
+    polyscope::exception(
+        "polyscope::cuda: 3-channel RGB textures (buffer '" + bufName +
+        "') are not supported for direct CUDA-OpenGL interop. Consider using a 4-channel RGBA variant (e.g. "
+        "ColorAlphaImageQuantity or RawColorAlphaRenderImageQuantity) instead.");
+  }
+}
+
 inline void registerAndMapTexture2D(uint64_t uniqueID, uint32_t nativeID, unsigned int registerFlags,
                                     uint32_t expectedWidth, uint32_t expectedHeight, size_t expectedTexelBytes,
                                     cudaStream_t stream, const std::string& bufName,
@@ -543,6 +552,7 @@ MappedDeviceTexture2D mapTexture2D(render::ManagedBuffer<T>& buf, cudaStream_t s
     return MappedDeviceTexture2D(&buf, nullptr, nullptr, 0, width, height, stream);
   }
 
+  detail::checkTextureFormatForCUDA(texBuf->getFormat(), buf.name);
   size_t texelBytes = static_cast<size_t>(sizeInBytes(texBuf->getFormat()));
   cudaGraphicsResource_t res = nullptr;
   cudaArray_t cuArr = nullptr;
@@ -614,6 +624,7 @@ void updateBufferRaw(render::ManagedBuffer<T>& buf, const void* devicePtr, size_
       return;
     }
 
+    checkTextureFormatForCUDA(texBuf->getFormat(), buf.name);
     size_t texelBytes = static_cast<size_t>(sizeInBytes(texBuf->getFormat()));
     cudaGraphicsResource_t res = nullptr;
     cudaArray_t cuArr = nullptr;
@@ -650,6 +661,7 @@ void updateBufferRaw(render::ManagedBuffer<T>& buf, const void* devicePtr, size_
       return;
     }
 
+    checkTextureFormatForCUDA(texBuf->getFormat(), buf.name);
     size_t texelBytes = static_cast<size_t>(sizeInBytes(texBuf->getFormat()));
     cudaGraphicsResource_t res = getResourceCache().getOrRegisterTexture(
         buf.uniqueID, texBuf->getNativeBufferID(), kGLTexture3D, cudaGraphicsRegisterFlagsWriteDiscard);
