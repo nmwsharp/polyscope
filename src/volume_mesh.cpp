@@ -66,7 +66,7 @@ const std::vector<std::vector<std::array<size_t, 3>>> VolumeMesh::stencilHex =
  {
    {{0,2,1}},
    {{0,5,2}, {0,3,5}},
-   {{2,4,5}, {2,1,4}},
+   {{2,5,4}, {2,4,1}},
    {{3,0,4}, {0,1,4}},
    {{3,4,5}},
  };
@@ -91,7 +91,7 @@ const std::vector<std::vector<std::array<size_t, 3>>> VolumeMesh::stencilHex =
 
  const std::vector<std::vector<size_t>> VolumeMesh::facesPyramid =
  {
-  {0,1,2,3},
+  {0,3,2,1},
   {0,1,4},
   {1,2,4},
   {2,3,4},
@@ -351,6 +351,10 @@ VolumeMesh::VolumeMesh(std::string name, const std::vector<glm::vec3>& vertexPos
 vertexPositions(        this, uniquePrefix() + "vertexPositions",     std::vector<glm::vec3>(vertexPositions_)),
 
 // connectivity / indices
+faceIndsStart(          this, uniquePrefix() + "faceIndsStart"),
+faceIndsEntries(        this, uniquePrefix() + "faceIndsEntries"),
+cellIndsStart(          this, uniquePrefix() + "cellIndsStart"),
+cellIndsEntries(        this, uniquePrefix() + "cellIndsEntries"),
 triangleVertexInds(     this, uniquePrefix() + "triangleVertexInds"),
 triangleFaceInds(       this, uniquePrefix() + "triangleFaceInds"),
 triangleCellInds(       this, uniquePrefix() + "triangleCellInds"),
@@ -360,8 +364,8 @@ edgeIsReal(             this, uniquePrefix() + "edgeIsReal"),
 faceType(               this, uniquePrefix() + "faceType"),
 
 // other internally-computed geometry
-faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&VolumeMesh::computeFaceNormals, this), {&vertexPositions}),
-cellCenters(            this, uniquePrefix() + "cellCenters",         std::bind(&VolumeMesh::computeCellCenters, this), {&vertexPositions}),
+faceNormals(            this, uniquePrefix() + "faceNormals",         std::bind(&VolumeMesh::computeFaceNormals, this), {&vertexPositions, &faceIndsStart, &faceIndsEntries}),
+cellCenters(            this, uniquePrefix() + "cellCenters",         std::bind(&VolumeMesh::computeCellCenters, this), {&vertexPositions, &cellIndsStart, &cellIndsEntries}),
 
 // transient gathered buffers for rendering
 triangleVertexPositions(this, uniquePrefix() + "triangleVertexPositions", render::gatherFrom(vertexPositions, triangleVertexInds)),
@@ -844,6 +848,15 @@ void VolumeMesh::computeConnectivityData() {
   edgeIsReal.resize(nFacesTriangulation());
   faceType.resize(nFaces());
 
+  std::vector<uint32_t> faceStarts;
+  std::vector<uint32_t> faceEntries;
+  std::vector<uint32_t> cellStarts;
+  std::vector<uint32_t> cellEntries;
+  faceStarts.reserve(nFaces() + 1);
+  faceEntries.reserve(4 * nFaces());
+  cellStarts.reserve(nCells() + 1);
+  cellEntries.reserve(8 * nCells());
+
   size_t iF = 0; // face counter
   size_t iFront = 0;
   size_t iBack = nFacesTriangulation() - 1;
@@ -853,11 +866,24 @@ void VolumeMesh::computeConnectivityData() {
     const std::array<uint32_t, 8>& cell = cells[iC];
     VolumeCellType cellT = cellType(iC);
 
+    cellStarts.push_back(static_cast<uint32_t>(cellEntries.size()));
+    for (int j = 0; j < 8; j++) {
+      if (cell[j] < INVALID_IND_32) {
+        cellEntries.push_back(cell[j]);
+      }
+    }
+
     const auto& faceTris = cellStencil(cellT);              // triangulated faces
+    const auto& facePolys = cellFaces(cellT);               // polygonal faces (CCW outward winding)
     const auto& faceRealEdges = cellRealEdgeStencil(cellT); // real-edge flags per face/tri/edge
 
     // Loop over all faces of the cell
     for (size_t f = 0; f < faceTris.size(); f++) {
+
+      faceStarts.push_back(static_cast<uint32_t>(faceEntries.size()));
+      for (size_t vLocal : facePolys[f]) {
+        faceEntries.push_back(cell[vLocal]);
+      }
 
       const auto& triList = faceTris[f];
 
@@ -893,6 +919,18 @@ void VolumeMesh::computeConnectivityData() {
       iF++;
     }
   }
+
+  faceStarts.push_back(static_cast<uint32_t>(faceEntries.size()));
+  cellStarts.push_back(static_cast<uint32_t>(cellEntries.size()));
+
+  faceIndsStart.resize(faceStarts.size());
+  faceIndsStart.setDataHost(faceStarts);
+  faceIndsEntries.resize(faceEntries.size());
+  faceIndsEntries.setDataHost(faceEntries);
+  cellIndsStart.resize(cellStarts.size());
+  cellIndsStart.setDataHost(cellStarts);
+  cellIndsEntries.resize(cellEntries.size());
+  cellIndsEntries.setDataHost(cellEntries);
 
   // Mark buffers updated
   triangleVertexInds.markHostBufferUpdated();
@@ -949,61 +987,26 @@ const std::vector<std::vector<std::array<bool, 3>>>& VolumeMesh::cellRealEdgeSte
 
 
 void VolumeMesh::computeFaceNormals() {
+  // on-device computation via transform feedback
 
-  vertexPositions.ensureHostBufferPopulated();
-
-  faceNormals.resize(nFaces());
-
-  size_t iF = 0;
-  for (size_t iC = 0; iC < nCells(); iC++) {
-    const std::array<uint32_t, 8>& cell = cells[iC];
-    VolumeCellType cellT = cellType(iC);
-
-    for (const std::vector<std::array<size_t, 3>>& face : cellStencil(cellT)) {
-
-      // Do a first pass to compute a normal
-      glm::vec3 normal{0., 0., 0.};
-      for (const std::array<size_t, 3>& tri : face) {
-        glm::vec3 pA = vertexPositions.getHostValue(cell[tri[0]]);
-        glm::vec3 pB = vertexPositions.getHostValue(cell[tri[1]]);
-        glm::vec3 pC = vertexPositions.getHostValue(cell[tri[2]]);
-        normal += glm::cross(pC - pB, pA - pB);
-      }
-      normal = glm::normalize(normal);
-
-      faceNormals.setHostValue(iF, normal);
-      iF++;
-    }
-  }
-
-  faceNormals.markHostBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> posBuf = vertexPositions.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> startBuf = faceIndsStart.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> entriesBuf = faceIndsEntries.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> dstBuf = faceNormals.getRenderAttributeBufferForOverwrite(nFaces());
+  render::engine->computePolygonNormalsCSR(posBuf, startBuf, entriesBuf, dstBuf, nFaces());
+  faceNormals.markDeviceBufferUpdated();
 }
 
 
 void VolumeMesh::computeCellCenters() {
+  // on-device computation via transform feedback
 
-  vertexPositions.ensureHostBufferPopulated();
-
-  cellCenters.resize(nCells());
-
-  for (size_t iC = 0; iC < nCells(); iC++) {
-
-    glm::vec3 center{0., 0., 0};
-
-    int count = 0;
-    const std::array<uint32_t, 8>& cell = cells[iC];
-    for (int j = 0; j < 8; j++) {
-      if (cell[j] < INVALID_IND_32) {
-        center += vertexPositions.getHostValue(cell[j]);
-        count++;
-      }
-    }
-    center /= count;
-
-    cellCenters.setHostValue(iC, center);
-  }
-
-  cellCenters.markHostBufferUpdated();
+  std::shared_ptr<render::AttributeBuffer> posBuf = vertexPositions.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> startBuf = cellIndsStart.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> entriesBuf = cellIndsEntries.getRenderAttributeBuffer();
+  std::shared_ptr<render::AttributeBuffer> dstBuf = cellCenters.getRenderAttributeBufferForOverwrite(nCells());
+  render::engine->averageIndexedCSRVec3(posBuf, startBuf, entriesBuf, dstBuf, nCells());
+  cellCenters.markDeviceBufferUpdated();
 }
 
 
