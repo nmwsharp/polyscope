@@ -982,12 +982,10 @@ void buildUserGuiAndInvokeCallback() {
 
   // How many main loops (show() or frameTick()) are running, one inside another. First entry is base.
   int mainLoopDepth = static_cast<int>(contextStack.size()) - 1 + internal::frameTickStack;
-  if (!options::invokeUserCallbackForNestedShow && mainLoopDepth > 1) {
-    // By default, don't invoke the callback in a nested loop, e.g. if show() is called from inside the callback
-    return;
-  }
+  // By default, don't invoke the callback in a nested loop, e.g. if show() is called from inside the callback
+  bool skipNestedCallback = !options::invokeUserCallbackForNestedShow && mainLoopDepth > 1;
 
-  if (state::userCallback) {
+  if (state::userCallback && !skipNestedCallback) {
 
     bool beganUserGUI = false;
     if (options::buildGui && options::openImGuiWindowForUserCallback) {
