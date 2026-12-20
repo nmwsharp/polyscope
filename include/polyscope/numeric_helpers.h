@@ -19,7 +19,7 @@ bool allComponentsFinite(const T& x) {
 
 // avoid double-to-float rounding infs from the line above
 template <>
-inline bool allComponentsFinite<double>(const double& x) {
+inline bool allComponentsFinite<double>(const double&) {
   return true;
 }
 
@@ -27,35 +27,35 @@ inline bool allComponentsFinite<double>(const double& x) {
 // due to a name collision with a windows-specific header
 // https://github.com/nmwsharp/polyscope/issues/323
 template <>
-inline bool allComponentsFinite<uint8_t>(const uint8_t& x) {
+inline bool allComponentsFinite<uint8_t>(const uint8_t&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<int8_t>(const int8_t& x) {
+inline bool allComponentsFinite<int8_t>(const int8_t&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<uint16_t>(const uint16_t& x) {
+inline bool allComponentsFinite<uint16_t>(const uint16_t&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<int16_t>(const int16_t& x) {
+inline bool allComponentsFinite<int16_t>(const int16_t&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<uint32_t>(const uint32_t& x) {
+inline bool allComponentsFinite<uint32_t>(const uint32_t&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<int32_t>(const int32_t& x) {
+inline bool allComponentsFinite<int32_t>(const int32_t&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<uint64_t>(const uint64_t& x) {
+inline bool allComponentsFinite<uint64_t>(const uint64_t&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<int64_t>(const int64_t& x) {
+inline bool allComponentsFinite<int64_t>(const int64_t&) {
   return true;
 }
 
@@ -73,28 +73,28 @@ inline bool allComponentsFinite<glm::vec4>(const glm::vec4& x) {
 }
 
 template <>
-inline bool allComponentsFinite<glm::ivec2>(const glm::ivec2& x) {
+inline bool allComponentsFinite<glm::ivec2>(const glm::ivec2&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<glm::ivec3>(const glm::ivec3& x) {
+inline bool allComponentsFinite<glm::ivec3>(const glm::ivec3&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<glm::ivec4>(const glm::ivec4& x) {
+inline bool allComponentsFinite<glm::ivec4>(const glm::ivec4&) {
   return true;
 }
 
 template <>
-inline bool allComponentsFinite<glm::uvec2>(const glm::uvec2& x) {
+inline bool allComponentsFinite<glm::uvec2>(const glm::uvec2&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<glm::uvec3>(const glm::uvec3& x) {
+inline bool allComponentsFinite<glm::uvec3>(const glm::uvec3&) {
   return true;
 }
 template <>
-inline bool allComponentsFinite<glm::uvec4>(const glm::uvec4& x) {
+inline bool allComponentsFinite<glm::uvec4>(const glm::uvec4&) {
   return true;
 }
 

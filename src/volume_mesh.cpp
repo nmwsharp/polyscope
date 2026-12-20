@@ -1372,9 +1372,12 @@ VolumeMesh::addCellVectorQuantityImpl(std::string name, const std::vector<glm::v
 
 VolumeMeshQuantity::VolumeMeshQuantity(std::string name, VolumeMesh& parentStructure, bool dominates)
     : Quantity(name, parentStructure, dominates), parent(parentStructure) {}
-void VolumeMeshQuantity::buildVertexInfoGUI(size_t vInd) {}
-void VolumeMeshQuantity::buildFaceInfoGUI(size_t fInd) {}
-void VolumeMeshQuantity::buildEdgeInfoGUI(size_t eInd) {}
-void VolumeMeshQuantity::buildCellInfoGUI(size_t cInd) {}
+std::shared_ptr<render::ShaderProgram> VolumeMeshQuantity::createSliceProgram() { return nullptr; }
+void VolumeMeshQuantity::drawSlice(polyscope::SlicePlane*) {}
+void VolumeMeshQuantity::resetSliceProgram() {}
+void VolumeMeshQuantity::buildVertexInfoGUI(size_t) {}
+void VolumeMeshQuantity::buildFaceInfoGUI(size_t) {}
+void VolumeMeshQuantity::buildEdgeInfoGUI(size_t) {}
+void VolumeMeshQuantity::buildCellInfoGUI(size_t) {}
 
 } // namespace polyscope

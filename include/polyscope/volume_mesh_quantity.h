@@ -18,9 +18,9 @@ public:
 
   VolumeMesh& parent; // shadows and hides the generic member in Quantity
 
-  virtual std::shared_ptr<render::ShaderProgram> createSliceProgram() { return nullptr; };
-  virtual void drawSlice(polyscope::SlicePlane* sp) {};
-  virtual void resetSliceProgram() {};
+  virtual std::shared_ptr<render::ShaderProgram> createSliceProgram();
+  virtual void drawSlice(polyscope::SlicePlane* sp);
+  virtual void resetSliceProgram();
 
 public:
   // Build GUI info about this element

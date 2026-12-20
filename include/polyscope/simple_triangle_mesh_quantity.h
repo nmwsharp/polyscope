@@ -18,11 +18,11 @@ public:
 
   // Called by buildPickUI() to display this quantity's value for the selected element.
   // Override in vertex quantities (for vertex picks) and face quantities (for face picks).
-  virtual void buildVertexInfoGUI(size_t vInd) {}
-  virtual void buildFaceInfoGUI(size_t fInd) {}
+  virtual void buildVertexInfoGUI(size_t vInd);
+  virtual void buildFaceInfoGUI(size_t fInd);
 
   // Throws if this quantity's data size doesn't match the parent mesh's current vertex/face count.
-  virtual void checkQuantitySizeMatchesParentStructure() {}
+  virtual void checkQuantitySizeMatchesParentStructure();
 };
 
 } // namespace polyscope

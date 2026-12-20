@@ -10,4 +10,8 @@ SimpleTriangleMeshQuantity::SimpleTriangleMeshQuantity(std::string name, SimpleT
                                                        bool dominates)
     : Quantity(name, parentStructure, dominates), parent(parentStructure) {}
 
+void SimpleTriangleMeshQuantity::buildVertexInfoGUI(size_t) {}
+void SimpleTriangleMeshQuantity::buildFaceInfoGUI(size_t) {}
+void SimpleTriangleMeshQuantity::checkQuantitySizeMatchesParentStructure() {}
+
 } // namespace polyscope
