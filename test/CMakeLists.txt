@@ -47,7 +47,7 @@ if ("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang" OR "${CMAKE_CXX_COMPILER_ID}" STR
 elseif ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "MSVC")
   # using Visual Studio C++
   message("Using Visual Studio compiler flags")
-  set(BASE_CXX_FLAGS "${BASE_CXX_FLAGS} /W4")
+  set(BASE_CXX_FLAGS "${BASE_CXX_FLAGS} /W4 /EHsc")
   set(BASE_CXX_FLAGS "${BASE_CXX_FLAGS} /MP") # parallel build
   SET(DISABLED_WARNINGS "${DISABLED_WARNINGS} /wd\"4267\"")  # ignore conversion to smaller type (fires more aggressively than the gcc version, which is annoying)
   SET(DISABLED_WARNINGS "${DISABLED_WARNINGS} /wd\"4244\"")  # ignore conversion to smaller type (fires more aggressively than the gcc version, which is annoying)

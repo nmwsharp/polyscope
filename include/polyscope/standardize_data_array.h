@@ -164,7 +164,7 @@ struct InnerType {
 
 // Note: this dummy function is defined so the non-dependent user function name will always resolve to something; 
 // some compilers will throw an error if the name doesn't resolve. 
-inline void adaptorF_custom_size(void* dont_use) {
+inline void adaptorF_custom_size(void* /*dont_use*/) {
   // dummy function
 }
 
@@ -250,7 +250,7 @@ size_t adaptorF_size(const T& inputData) {
 
 // Note: this dummy function is defined so the non-dependent user function name will always resolve to something; 
 // some compilers will throw an error if the name doesn't resolve. 
-inline void adaptorF_custom_convertToStdVector(void* dont_use) {
+inline void adaptorF_custom_convertToStdVector(void* /*dont_use*/) {
   // dummy function
 }
 
@@ -378,7 +378,7 @@ void adaptorF_convertToStdVector(const T& inputData, std::vector<S>& dataOut) {
 
 // Note: this dummy function is defined so the non-dependent user function name will always resolve to something; 
 // some compilers will throw an error if the name doesn't resolve. 
-inline void adaptorF_custom_accessVector2Value(void* dont_use) {
+inline void adaptorF_custom_accessVector2Value(void* /*dont_use*/) {
   // dummy function
 }
 
@@ -493,7 +493,7 @@ S adaptorF_accessVector2Value(const T& inVal) {
 
 // Note: this dummy function is defined so the non-dependent user function name will always resolve to something; 
 // some compilers will throw an error if the name doesn't resolve.
-inline void adaptorF_custom_accessVector3Value(void* dont_use) {
+inline void adaptorF_custom_accessVector3Value(void* /*dont_use*/) {
   // dummy function
 }
 
@@ -594,7 +594,7 @@ S adaptorF_accessVector3Value(const T& inVal) {
 
 // Note: this dummy function is defined so the non-dependent user function name will always resolve to something; 
 // some compilers will throw an error if the name doesn't resolve.
-inline void adaptorF_custom_convertArrayOfVectorToStdVector(void* dont_use) {
+inline void adaptorF_custom_convertArrayOfVectorToStdVector(void* /*dont_use*/) {
   // dummy function
 }
 
@@ -859,7 +859,7 @@ std::vector<O> adaptorF_convertArrayOfVectorToStdVector(const T& inputData) {
 
 // Note: this dummy function is defined so the non-dependent name adaptorF_custom_convertArrayOfVectorToStdVector will
 // always resolve to something; some compilers will throw an error if the name doesn't resolve.
-inline void adaptorF_custom_convertNestedArrayToStdVector(void* dont_use) {
+inline void adaptorF_custom_convertNestedArrayToStdVector(void* /*dont_use*/) {
   // dummy function
 }
 
