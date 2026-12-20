@@ -851,7 +851,7 @@ void GLTextureBuffer::setFilterMode(FilterMode newMode) {
   checkGLError();
 }
 
-void* GLTextureBuffer::getNativeHandle() { return reinterpret_cast<void*>(getHandle()); }
+void* GLTextureBuffer::getNativeHandle() { return reinterpret_cast<void*>(static_cast<uintptr_t>(getHandle())); }
 
 uint32_t GLTextureBuffer::getNativeBufferID() { return static_cast<uint32_t>(getHandle()); };
 
