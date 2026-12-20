@@ -1,10 +1,11 @@
-if("${POLYSCOPE_BACKEND_OPENGL3_GLFW}")
-
-  ## Glad
+## Glad (needed for OpenGL3 backends: GLFW or EGL)
+if(POLYSCOPE_BACKEND_OPENGL3_GLFW OR (POLYSCOPE_BACKEND_OPENGL3_EGL AND NOT APPLE))
   if(NOT TARGET glad)
     add_subdirectory(glad)
   endif()
+endif()
 
+if("${POLYSCOPE_BACKEND_OPENGL3_GLFW}")
   ## GLFW
   if(NOT TARGET glfw)
     set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
