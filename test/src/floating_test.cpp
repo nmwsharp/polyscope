@@ -144,7 +144,7 @@ TEST_F(PolyscopeTest, FloatingRenderImageTest) {
     polyscope::DepthRenderImageQuantity* im = polyscope::addDepthRenderImageQuantity(
         "render im depth no normal", dimX, dimY, depthVals, normalValsEmpty, polyscope::ImageOrigin::UpperLeft);
     im->updateBuffers(depthVals, normalValsEmpty);
-    EXPECT_THROW(im->updateBuffers(depthVals, normalVals), std::runtime_error);
+    EXPECT_POLYSCOPE_THROW(im->updateBuffers(depthVals, normalVals), std::runtime_error);
     im->setEnabled(true);
     polyscope::show(3);
     polyscope::pickAtScreenCoords(glm::vec2(0.3, 0.8));
@@ -373,14 +373,14 @@ TEST_F(PolyscopeTest, IntegerLabelTest) {
   labels->setEnabled(true);
   labels->setColor({1.f, 0.f, 0.f})->setBackgroundColor({0.f, 0.f, 0.f, .5f})->setSize(2.f);
   polyscope::show(3);
-  EXPECT_THROW(polyscope::addIntegerLabelQuantity("bad labels", positions, std::vector<int>{1, 2}), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(polyscope::addIntegerLabelQuantity("bad labels", positions, std::vector<int>{1, 2}), std::runtime_error);
 
   // same-size and dynamic-size updates
   labels->reserveCapacity(8);
   labels->updatePositions(std::vector<glm::vec3>{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}});
   labels->updateValues(std::vector<int>{10, 20, 30});
-  EXPECT_THROW(labels->updatePositions(std::vector<glm::vec3>(5)), std::runtime_error);
-  EXPECT_THROW(labels->updateValues(std::vector<int>(5)), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(labels->updatePositions(std::vector<glm::vec3>(5)), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(labels->updateValues(std::vector<int>(5)), std::runtime_error);
   labels->updateData(std::vector<glm::vec3>(12, {0.5f, 0.5f, 0.5f}), std::vector<int>(12, 42));
   EXPECT_EQ(labels->nLabels(), 12u);
   polyscope::show(2);

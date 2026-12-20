@@ -246,11 +246,11 @@ TEST_F(PolyscopeTest, CurveNetworkDynamicResize) {
   std::vector<glm::vec3> nodes1(20, {0.5f, 0.5f, 0.5f});
   std::vector<std::array<size_t, 2>> edges1;
   for (size_t i = 0; i + 1 < nodes1.size(); i++) edges1.push_back({i, i + 1});
-  EXPECT_THROW(psCurve->updateNodePositions(nodes1), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(psCurve->updateNodePositions(nodes1), std::runtime_error);
   psCurve->updateCurveNetwork(nodes1, edges1);
   EXPECT_EQ(psCurve->nNodes(), 20u);
   EXPECT_EQ(psCurve->nEdges(), 19u);
-  EXPECT_THROW(polyscope::show(1), std::runtime_error); // stale quantity sizes
+  EXPECT_POLYSCOPE_THROW(polyscope::show(1), std::runtime_error); // stale quantity sizes
 
   nsq->updateData(std::vector<float>(20, 2.f));
   esq->updateData(std::vector<float>(19, 2.f));

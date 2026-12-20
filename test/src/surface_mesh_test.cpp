@@ -672,7 +672,7 @@ TEST_F(PolyscopeTest, SurfaceMeshOneForm) {
   std::vector<char> orients2(nEdges, false);
   q1->updateData(vals2);
   q1->updateData(vals2, orients2);
-  EXPECT_THROW(q1->updateData(std::vector<double>(nEdges + 1, 1.)), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(q1->updateData(std::vector<double>(nEdges + 1, 1.)), std::runtime_error);
   polyscope::show(3);
   polyscope::removeAllStructures();
 }
@@ -705,8 +705,8 @@ TEST_F(PolyscopeTest, SurfaceMeshUpdates) {
   ftq->updateTangentBasis(std::vector<glm::vec3>(nF, {0.f, 1.f, 0.f}), std::vector<glm::vec3>(nF, {0.f, 0.f, 1.f}));
   polyscope::show(2);
 
-  EXPECT_THROW(psMesh->updateVertexPositions(std::vector<glm::vec3>(nV + 1)), std::runtime_error);
-  EXPECT_THROW(ftq->updateTangentBasis(std::vector<glm::vec3>(nF + 1), by), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(psMesh->updateVertexPositions(std::vector<glm::vec3>(nV + 1)), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(ftq->updateTangentBasis(std::vector<glm::vec3>(nF + 1), by), std::runtime_error);
   polyscope::removeAllStructures();
 }
 

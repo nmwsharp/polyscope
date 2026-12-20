@@ -41,8 +41,8 @@ TEST_F(PolyscopeTest, ManagedBufferAccess) {
 
 TEST_F(PolyscopeTest, ManagedBufferCapacity) {
   polyscope::render::ManagedBuffer<float> mb(nullptr, "cap_test", std::vector<float>{1.f, 2.f, 3.f, 4.f});
-  EXPECT_THROW(mb.setCapacity(10), std::exception);
-  EXPECT_THROW(mb.resize(6), std::exception);
+  EXPECT_POLYSCOPE_THROW(mb.setCapacity(10), std::exception);
+  EXPECT_POLYSCOPE_THROW(mb.resize(6), std::exception);
   mb.setAllowResize(true);
   EXPECT_EQ(mb.size(), 4u);
   EXPECT_EQ(mb.capacity(), 4u);
@@ -53,7 +53,7 @@ TEST_F(PolyscopeTest, ManagedBufferCapacity) {
   EXPECT_EQ(mb.size(), 4u);
   EXPECT_EQ(mb.capacity(), 10u);
   EXPECT_EQ(mb.getDataCopy(), (std::vector<float>{1.f, 2.f, 3.f, 4.f}));
-  EXPECT_THROW(mb.setCapacity(2), std::exception);
+  EXPECT_POLYSCOPE_THROW(mb.setCapacity(2), std::exception);
 
   // Within-capacity resize does not reallocate; out-of-bounds respects size(), not capacity()
   EXPECT_FALSE(mb.resize(6));
@@ -62,8 +62,8 @@ TEST_F(PolyscopeTest, ManagedBufferCapacity) {
   mb.setDataHost({10.f, 20.f, 30.f, 40.f, 50.f, 60.f});
   EXPECT_FALSE(mb.resize(3));
   EXPECT_EQ(mb.getDataCopy(), (std::vector<float>{10.f, 20.f, 30.f}));
-  EXPECT_THROW(mb.getValue(3), std::exception);
-  EXPECT_THROW(mb.setDataHost(std::vector<float>(11, 0.f)), std::exception);
+  EXPECT_POLYSCOPE_THROW(mb.getValue(3), std::exception);
+  EXPECT_POLYSCOPE_THROW(mb.setDataHost(std::vector<float>(11, 0.f)), std::exception);
 
   // GPU buffer stays allocated at capacity across within-capacity resizes and reallocates in-place on growth
   auto gpuBuf = mb.getRenderAttributeBuffer();
@@ -312,7 +312,7 @@ TEST_F(PolyscopeTest, ManagedBufferTextures) {
   polyscope::render::ManagedBuffer<float> tex2d(nullptr, "tex2d_test");
   tex2d.setAsType(polyscope::DeviceBufferType::Texture2d);
   tex2d.setTextureSize(2, 3);
-  EXPECT_THROW(tex2d.setDataHost(std::vector<float>(3, 1.f)), std::exception);
+  EXPECT_POLYSCOPE_THROW(tex2d.setDataHost(std::vector<float>(3, 1.f)), std::exception);
   tex2d.setDataHost(std::vector<float>(6, 1.f));
   auto gpuTex2d = tex2d.getRenderTextureBuffer();
   tex2d.setTextureSize(4, 2);

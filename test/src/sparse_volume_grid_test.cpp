@@ -374,7 +374,7 @@ TEST_F(PolyscopeTest, SparseVolumeGridDynamicUpdate) {
   std::vector<glm::ivec3> cells1 = {{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {2, 1, 0}};
   g->updateOccupiedCells(cells1);
   EXPECT_EQ(g->nCells(), 4u);
-  EXPECT_THROW(polyscope::show(1), std::exception); // quantity sizes don't match yet
+  EXPECT_POLYSCOPE_THROW(polyscope::show(1), std::exception); // quantity sizes don't match yet
 
   cs->updateData(std::vector<float>{1.f, 2.f, 3.f, 4.f});
   cc->updateData(std::vector<glm::vec3>(4, {0.2f, 0.4f, 0.6f}));

@@ -302,10 +302,10 @@ TEST_F(PolyscopeTest, PointCloudDynamicResize) {
 
   // updatePointPositions rejects size change; updatePoints grows past capacity
   std::vector<glm::vec3> pts(24, {0.5f, 0.5f, 0.5f});
-  EXPECT_THROW(psPoints->updatePointPositions(pts), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(psPoints->updatePointPositions(pts), std::runtime_error);
   psPoints->updatePoints(pts);
   EXPECT_EQ(psPoints->nPoints(), 24u);
-  EXPECT_THROW(polyscope::show(1), std::runtime_error); // stale quantity sizes
+  EXPECT_POLYSCOPE_THROW(polyscope::show(1), std::runtime_error); // stale quantity sizes
 
   sq->updateData(std::vector<float>(24, 2.f));
   cq->updateData(std::vector<glm::vec3>(24, {0.8f, 0.1f, 0.2f}));

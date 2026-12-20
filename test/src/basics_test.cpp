@@ -157,8 +157,8 @@ TEST_F(PolyscopeTest, Screenshot) {
   // the UI cannot be captured while it is being drawn, only after the frame finishes
   std::remove("test_screenshot_later.png");
   polyscope::state::userCallback = [&]() {
-    EXPECT_THROW(polyscope::screenshot(opts), std::runtime_error);
-    EXPECT_THROW(polyscope::screenshotToBuffer(opts), std::runtime_error);
+    EXPECT_POLYSCOPE_THROW(polyscope::screenshot(opts), std::runtime_error);
+    EXPECT_POLYSCOPE_THROW(polyscope::screenshotToBuffer(opts), std::runtime_error);
     polyscope::screenshotAfterFrameFinishes("test_screenshot_later.png", opts);
   };
   polyscope::show(3);
@@ -700,7 +700,7 @@ TEST_F(PolyscopeTest, TextLabelAnnotations) {
   EXPECT_EQ(polyscope::getTextLabel("label A"), label);
   EXPECT_EQ(label->getText(), "hello");
   EXPECT_EQ(label->getSize(), 2.f);
-  EXPECT_THROW(polyscope::addTextLabel("label A", "again", glm::vec2{0.f, 0.f}), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(polyscope::addTextLabel("label A", "again", glm::vec2{0.f, 0.f}), std::runtime_error);
 
   // without a name, a unique one is generated
   polyscope::TextLabel* unnamed = polyscope::addTextLabel("line 1\nline 2", glm::vec2{.2f, .2f});
@@ -711,5 +711,5 @@ TEST_F(PolyscopeTest, TextLabelAnnotations) {
   unnamed->remove();
   polyscope::removeTextLabel("label A");
   EXPECT_FALSE(polyscope::hasTextLabel("label A"));
-  EXPECT_THROW(polyscope::getTextLabel("label A"), std::runtime_error);
+  EXPECT_POLYSCOPE_THROW(polyscope::getTextLabel("label A"), std::runtime_error);
 }

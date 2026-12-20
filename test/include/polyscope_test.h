@@ -54,6 +54,19 @@ protected:
 
 // == Common helpers
 
+// Temporarily silence Polyscope's stdout logging while verifying an expected exception.
+struct ScopedQuietVerbosity {
+  int prev;
+  ScopedQuietVerbosity() : prev(polyscope::options::verbosity) { polyscope::options::verbosity = 0; }
+  ~ScopedQuietVerbosity() { polyscope::options::verbosity = prev; }
+};
+
+#define EXPECT_POLYSCOPE_THROW(stmt, exc_type)                                                                         \
+  do {                                                                                                                 \
+    ScopedQuietVerbosity _quiet;                                                                                       \
+    EXPECT_THROW(stmt, exc_type);                                                                                      \
+  } while (0)
+
 inline std::vector<glm::vec3> getPoints() {
   std::vector<glm::vec3> points;
 

@@ -264,7 +264,7 @@ TEST_F(PolyscopeTest, VolumeGridScalarUpdate) {
   qNode->updateData(newNodeVals);
   polyscope::show(2);
   EXPECT_FLOAT_EQ(qNode->values.getValue(psGrid->flattenNodeIndex({1, 2, 3})), -1.f);
-  EXPECT_THROW(qNode->updateData(std::vector<float>(psGrid->nNodes() + 1, 0.f)), std::exception);
+  EXPECT_POLYSCOPE_THROW(qNode->updateData(std::vector<float>(psGrid->nNodes() + 1, 0.f)), std::exception);
 
   std::vector<float> cellVals(psGrid->nCells(), 0.5f);
   auto* qCell = psGrid->addCellScalarQuantity("cell scalar", cellVals);
@@ -275,7 +275,7 @@ TEST_F(PolyscopeTest, VolumeGridScalarUpdate) {
   qCell->updateData(newCellVals);
   polyscope::show(2);
   EXPECT_FLOAT_EQ(qCell->values.getValue(0), 2.5f);
-  EXPECT_THROW(qCell->updateData(std::vector<float>(psGrid->nCells() + 1, 0.f)), std::exception);
+  EXPECT_POLYSCOPE_THROW(qCell->updateData(std::vector<float>(psGrid->nCells() + 1, 0.f)), std::exception);
 
   polyscope::removeAllStructures();
 }
