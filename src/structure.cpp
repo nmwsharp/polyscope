@@ -129,14 +129,25 @@ void Structure::buildUI() {
 
       // Toggle whether slice planes apply
       if (ImGui::BeginMenu("Slice planes")) {
-        if (state::slicePlanes.empty()) {
-          // if there are none, show a helpful message
-          if (ImGui::Button("Add slice plane")) {
-            openSlicePlaneMenu = true;
-            addSlicePlane();
+
+        ImGui::TextUnformatted("Note: Manage slice planes in");
+        ImGui::TextUnformatted("      View --> Slice Planes.");
+
+        /* We want to keep the menu open, as we might toggle on/off many slice planes at once. */
+        ImGui::PushItemFlag(ImGuiItemFlags_AutoClosePopups, false);
+        if (ImGui::Button("Add slice plane (this structure only)")) {
+          openSlicePlaneMenu = true;
+          SlicePlane* plane = addSlicePlane();
+          /* Set all structures to ignore this plane, except for this one in particular! */
+          for (auto const& supermap : state::structures) {
+            for (auto const& map : supermap.second) {
+              map.second->setIgnoreSlicePlane(plane->name,
+                                              (supermap.first != this->typeName() || map.first != this->name));
+            }
           }
-        } else {
-          // otherwise, show toggles for each
+        }
+        if (!state::slicePlanes.empty()) {
+          ImGui::Separator();
           ImGui::TextUnformatted("Applies to this structure:");
           ImGui::Indent(20);
           for (std::unique_ptr<SlicePlane>& s : state::slicePlanes) {
@@ -145,17 +156,15 @@ void Structure::buildUI() {
           }
           ImGui::Indent(-20);
         }
-        ImGui::TextUnformatted("");
         ImGui::Separator();
-        ImGui::TextUnformatted("Note: Manage slice planes in");
-        ImGui::TextUnformatted("      View --> Slice Planes.");
 
-        ImGui::EndMenu();
-      }
+        if (ImGui::BeginMenu("Slice plane options")) {
+          if (ImGui::MenuItem("cull whole elements", NULL, getCullWholeElements()))
+            setCullWholeElements(!getCullWholeElements());
+          ImGui::EndMenu();
+        }
 
-      if (ImGui::BeginMenu("Slice plane options")) {
-        if (ImGui::MenuItem("cull whole elements", NULL, getCullWholeElements()))
-          setCullWholeElements(!getCullWholeElements());
+        ImGui::PopItemFlag();
         ImGui::EndMenu();
       }
 
